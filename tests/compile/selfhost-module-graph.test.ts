@@ -31,7 +31,7 @@ test("runtime imports bypass missing types and call the declaring module through
     expect(execFileSync(out, { encoding: "utf8" })).toBe("42\n42\n");
 
     const direct = createContext();
-    await parseModuleGraph(entry, direct, async file =>
+    await parseModuleGraph(entry, direct, file =>
       createParseContext(new Bytes(readFileSync(file))));
     expect(direct.moduleSourceNames).toEqual(context.moduleSourceNames);
     expect(direct.callFuncs).toEqual(context.callFuncs);
