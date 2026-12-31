@@ -66,7 +66,7 @@ test("single-file scalar module graph uses register-only global storage", async 
     "let x = 105; let y = 42; for (let i = 0; i < 100; i++) { x = (x * 31 + y) | 0; }",
   ));
   await parseModuleGraph("/virtual/entry.ts", context,
-    async () => createParseContext(source));
+    () => createParseContext(source));
 
   expect(context.flags & FLAG_REGISTER_ONLY_GLOBALS).toBe(FLAG_REGISTER_ONLY_GLOBALS);
   expect(context.nameLocationOffsets.every(offset => offset === -1)).toBe(true);
@@ -78,7 +78,7 @@ test("single-file function module graph keeps addressable global storage", async
     "let shared = 1; function read() { return shared; }",
   ));
   await parseModuleGraph("/virtual/entry.ts", context,
-    async () => createParseContext(source));
+    () => createParseContext(source));
 
   expect(context.flags & FLAG_REGISTER_ONLY_GLOBALS).toBe(0);
   expect(context.nameLocationOffsets.some(offset => offset >= 0)).toBe(true);

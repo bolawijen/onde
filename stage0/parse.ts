@@ -4,6 +4,7 @@ import { ScriptTarget, SyntaxKind as ParserKind } from "./compiler/types";
 import type { SourceFile } from "./compiler/types";
 import { flattenDiagnosticMessageText } from "./compiler/program";
 import { readFile } from "node:fs/promises";
+import { readFileSync } from "node:fs";
 import { Bytes } from "../node_modules/bytes";
 import { createParseContext } from "../node_modules/parser/parse";
 import { syntaxKindForText } from "../node_modules/parser/lexer";
@@ -86,8 +87,7 @@ export function adaptSourceFile(file: SourceFile): ParseContext {
   return parseCtx;
 }
 
-export async function readModule(path: string): Promise<ParseContext> {
-  const source = await readFile(path, "utf8");
+function parseModuleSource(path: string, source: string): ParseContext {
   const file = createSourceFile(path, source, ScriptTarget.Latest);
   const first = file.parseDiagnostics[0];
   if (first) {
@@ -96,4 +96,12 @@ export async function readModule(path: string): Promise<ParseContext> {
     throw new SyntaxError(`${path}:${pos.line + 1}:${pos.character + 1}: ${message}`);
   }
   return adaptSourceFile(file);
+}
+
+export function readModuleSync(path: string): ParseContext {
+  return parseModuleSource(path, readFileSync(path, "utf8"));
+}
+
+export async function readModule(path: string): Promise<ParseContext> {
+  return parseModuleSource(path, await readFile(path, "utf8"));
 }

@@ -8,7 +8,7 @@ import { finishBuild } from "../../node_modules/compiler/build-internals";
 import { createParseContext } from "../../node_modules/parser/parse";
 import { eat, peek } from "../../node_modules/parser/lexer";
 import { SyntaxKind } from "../../node_modules/syntax";
-import { readModule } from "../../stage0/parse";
+import { readModule, readModuleSync } from "../../stage0/parse";
 
 test("Stage0 tokens match the source byte cursor across trivia, Unicode, lookahead and rewinds", async () => {
   const dir = mkdtempSync(join(tmpdir(), "onde-tokens-"));
@@ -63,7 +63,7 @@ test("Stage0 and compiler parsing produce the same executable across a module gr
     configureBuildContext(compileCtx);
     await parseModuleGraph(entry, compileCtx, path => {
       paths.push(path);
-      return readModule(path);
+      return readModuleSync(path);
     });
     finishBuild(compileCtx, out);
     const compilerContext = createContext();
