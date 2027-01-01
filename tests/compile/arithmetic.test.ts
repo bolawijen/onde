@@ -414,7 +414,7 @@ test("if comparisons keep signed 32-bit immediate boundaries", () => {
 });
 
 function stringConstant(ctx: ReturnType<typeof compile>, name: string): string | undefined {
-  const value = readU32(ctx.stringVals, readIntern(name, ctx));
+  const value = readU32(ctx.currentParseContext!.stringVals, readIntern(name, ctx));
   return value === undefined || value === 0 ? undefined : readInternText(value - 1, ctx);
 }
 
