@@ -40,6 +40,7 @@ test("ParseContext carries lexer and scanner state", () => {
     runtimeStringVars: [], floatVars: [], booleanVars: [], undefinedVars: [],
     nullVars: [], bigintVars: [], functionVars: [],
     integerVars: new Uint8Array(0), int32Vars: new Uint8Array(0), contextParams: [],
+    blobLengths: [], blobOffsets: [], blobTypes: [],
   };
   expect(eat(parseCtx)).toBe(SyntaxKind.NumericLiteral);
   expect(parseCtx.tokenStart).toBe(2);
@@ -95,6 +96,9 @@ test("ParseContext native field metadata matches createParseContext layout", () 
   expect(PARSE_CONTEXT_ARRAY_FIELDS).toContain("arrayVars");
   expect(PARSE_CONTEXT_ARRAY_FIELDS).toContain("bufferLengths");
   expect(PARSE_CONTEXT_ARRAY_FIELDS).toContain("dataOffsets");
+  expect(PARSE_CONTEXT_ARRAY_FIELDS).toContain("blobLengths");
+  expect(PARSE_CONTEXT_ARRAY_FIELDS).toContain("blobOffsets");
+  expect(PARSE_CONTEXT_ARRAY_FIELDS).toContain("blobTypes");
   expect(COMPILER_CONTEXT_ARRAY_FIELDS).not.toContain("dataOffsets");
   expect(PARSE_CONTEXT_BYTE_FIELDS).toContain("stringVals");
   expect(PARSE_CONTEXT_BYTE_FIELDS).toContain("integerVars");
@@ -184,4 +188,31 @@ test("string value slots are local to each ParseContext", () => {
 
   expect(readU32(first.stringVals, nameId)).toBe(77);
   expect(readU32(second.stringVals, nameId)).toBeUndefined();
+});
+
+test("blob metadata is local to each ParseContext and checkpointed", () => {
+  const compileCtx = createContext();
+  const first = createParseContext(new Bytes());
+  const second = createParseContext(new Bytes());
+
+  compileCtx.currentParseContext = first;
+  const id = writeIntern("payload", compileCtx);
+  first.blobLengths[id] = 4;
+  first.blobOffsets[id] = 128;
+  first.blobTypes[id] = 256;
+
+  expect(second.blobLengths[id]).toBeUndefined();
+  expect(second.blobOffsets[id]).toBeUndefined();
+  expect(second.blobTypes[id]).toBeUndefined();
+
+  const snapshot = checkpointContext(compileCtx);
+  first.blobLengths[id] = 8;
+  first.blobOffsets[id] = 512;
+  first.blobTypes[id] = 1024;
+  restoreContext(compileCtx, snapshot);
+
+  expect(first.blobLengths[id]).toBe(4);
+  expect(first.blobOffsets[id]).toBe(128);
+  expect(first.blobTypes[id]).toBe(256);
+  expect(second.blobLengths[id]).toBeUndefined();
 });
