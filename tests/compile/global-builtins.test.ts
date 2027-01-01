@@ -2,6 +2,8 @@ import { expect, test } from "bun:test";
 import { createModules, moduleDefinitions } from "../../node_modules/global";
 
 import { createContext, MODULE_FUNCTION, MODULE_OBJECT } from "../../node_modules/codegen/context";
+import { createParseContext } from "../../node_modules/parser/parse";
+import { Bytes } from "../../node_modules/bytes";
 import { writeIntern } from "../../node_modules/codegen/name";
 import { resolveGlobalFunction, resolveGlobalMember as resolveGlobalNamespaceMember } from "../../node_modules/codegen/global-modules";
 
@@ -22,7 +24,7 @@ test("global registry stores members in flat aligned SoA columns", () => {
 });
 
 test("interned module names resolve every registered namespace", () => {
-  const compileContext = createContext();
+  const compileContext = createCompileContext();
   for (let index = 0; index < globalModules[0].length; index++) {
     const moduleName = globalModules[0][index];
     const start = globalModules[2][index];
@@ -43,7 +45,7 @@ test("interned module names resolve every registered namespace", () => {
 });
 
 test("global loader distinguishes callable modules from namespace objects", () => {
-  const compileContext = createContext();
+  const compileContext = createCompileContext();
   const bigInt = resolveGlobalFunction(writeIntern("BigInt", compileContext), compileContext);
   const array = resolveGlobalFunction(writeIntern("Array", compileContext), compileContext);
   expect(bigInt).toBeFunction();
@@ -51,7 +53,7 @@ test("global loader distinguishes callable modules from namespace objects", () =
 });
 
 test("global registry columns stay aligned and resolve namespace members", () => {
-  const compileContext = createContext();
+  const compileContext = createCompileContext();
   const moduleCount = globalModules[0].length;
   expect(globalModules[1]).toHaveLength(moduleCount);
   expect(globalModules[2]).toHaveLength(moduleCount);
@@ -113,7 +115,7 @@ test("console registry exposes only JavaScript API methods", () => {
 });
 
 test("unknown interned module names do not resolve global members", () => {
-  const compileContext = createContext();
+  const compileContext = createCompileContext();
   const resolved = resolveGlobalNamespaceMember(
     writeIntern("__unknown_global_module__", compileContext),
     writeIntern("log", compileContext),
@@ -121,3 +123,9 @@ test("unknown interned module names do not resolve global members", () => {
   );
   expect(resolved).toBeUndefined();
 });
+
+function createCompileContext() {
+  const context = createContext();
+  context.currentParseContext = createParseContext(new Bytes());
+  return context;
+}
