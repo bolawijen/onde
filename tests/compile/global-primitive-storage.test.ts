@@ -10,7 +10,7 @@ function assertPrimitive(name: string, source: string, bytes: number[]): void {
   const offset = readGlobalNameOffset(id, ctx);
   expect(id).toBeGreaterThanOrEqual(0);
   expect(offset).toBeDefined();
-  expect(Array.from(ctx.internPool.buffer.subarray(offset!, offset! + 8))).toEqual(bytes);
+  expect(Array.from(ctx.dataPool.buffer.subarray(offset!, offset! + 8))).toEqual(bytes);
   expect(ctx.patchIndexes).toContain(offset);
 }
 
