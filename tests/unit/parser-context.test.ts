@@ -7,6 +7,7 @@ import { createParseContext } from "../../node_modules/parser/parse";
 import { PARSE_CONTEXT_FIELDS, PARSE_CONTEXT_ARRAY_FIELDS, PARSE_CONTEXT_BYTE_FIELDS } from "../../node_modules/parser/context-fields";
 import { checkpointContext, restoreContext } from "../../node_modules/codegen/checkpoint";
 import { readIntern, readInternText, writeIntern } from "../../node_modules/codegen/name";
+import { setParameterType } from "../../node_modules/codegen/binding-types";
 
 function sourceBytes(source: string): Bytes {
   const bytes = new Bytes();
@@ -30,6 +31,8 @@ test("ParseContext carries lexer and scanner state", () => {
     internPool: new Bytes(),
     internStarts: [],
     internLengths: [],
+    bufferSizes: [], arrayVars: [], integerArrayVars: [], bufferSigned: [],
+    bufferLengths: [], bufferByteOffsets: [], bufferBackingIds: [],
   };
   expect(eat(parseCtx)).toBe(SyntaxKind.NumericLiteral);
   expect(parseCtx.tokenStart).toBe(2);
@@ -52,6 +55,9 @@ test("createContext returns CompileContext", () => {
   expect("fieldNames" in compileCtx).toBe(false);
   expect("integerVars" in compileCtx).toBe(false);
   expect("contextParams" in compileCtx).toBe(false);
+  expect("bufferSizes" in compileCtx).toBe(false);
+  expect("arrayVars" in compileCtx).toBe(false);
+  expect("bufferLengths" in compileCtx).toBe(false);
   expect(createParseContext(new Bytes()).fieldNames).toEqual([]);
 });
 
@@ -77,6 +83,9 @@ test("ParseContext native field metadata matches createParseContext layout", () 
   expect(PARSE_CONTEXT_FIELDS).toEqual(Object.keys(parseCtx));
   expect(PARSE_CONTEXT_ARRAY_FIELDS).toContain("runtimeStringVars");
   expect(PARSE_CONTEXT_ARRAY_FIELDS).toContain("contextParams");
+  expect(PARSE_CONTEXT_ARRAY_FIELDS).toContain("bufferSizes");
+  expect(PARSE_CONTEXT_ARRAY_FIELDS).toContain("arrayVars");
+  expect(PARSE_CONTEXT_ARRAY_FIELDS).toContain("bufferLengths");
   expect(PARSE_CONTEXT_BYTE_FIELDS).toContain("integerVars");
   expect(PARSE_CONTEXT_BYTE_FIELDS).toContain("int32Vars");
 });
@@ -95,4 +104,36 @@ test("checkpoint restores scalar binding columns with their owning ParseContext"
 
   expect(parseCtx.integerVars[id]).toBe(1);
   expect(parseCtx.runtimeStringVars[id]).toBe(0);
+});
+
+test("array and buffer metadata stays local and is restored with its ParseContext", () => {
+  const compileCtx = createContext();
+  const first = createParseContext(new Bytes());
+  const second = createParseContext(new Bytes());
+
+  compileCtx.currentParseContext = first;
+  const id = writeIntern("values", compileCtx);
+  first.arrayVars[id] = 1;
+  first.bufferSizes[id] = 8;
+  first.bufferLengths[id] = 2;
+  first.bufferSigned[id] = 1;
+  first.bufferBackingIds[id] = id;
+
+  expect(second.arrayVars[id]).toBeUndefined();
+  expect(second.bufferSizes[id]).toBeUndefined();
+  expect(second.bufferLengths[id]).toBeUndefined();
+
+  const snapshot = checkpointContext(compileCtx);
+  first.arrayVars[id] = 0;
+  first.bufferSizes[id] = 1;
+  first.bufferLengths[id] = 0;
+  first.bufferSigned[id] = 0;
+  first.bufferBackingIds[id] = -1;
+  restoreContext(compileCtx, snapshot);
+
+  expect(first.arrayVars[id]).toBe(1);
+  expect(first.bufferSizes[id]).toBe(8);
+  expect(first.bufferLengths[id]).toBe(2);
+  expect(first.bufferSigned[id]).toBe(1);
+  expect(first.bufferBackingIds[id]).toBe(id);
 });

@@ -8,9 +8,9 @@ import { UINT8_ARRAY_KIND } from "../../node_modules/codegen/builtin-values";
 test("new invokes the registered typed-array constructor and records its result", () => {
   const ctx = compile("const values = new Uint8Array(2);");
   const id = readIntern("values", ctx);
-  expect(ctx.arrayVars[id]).toBe(UINT8_ARRAY_KIND);
-  expect(ctx.bufferSizes[id]).toBe(1);
-  expect(ctx.bufferLengths[id]).toBe(2);
+  expect(ctx.currentParseContext!.arrayVars[id]).toBe(UINT8_ARRAY_KIND);
+  expect(ctx.currentParseContext!.bufferSizes[id]).toBe(1);
+  expect(ctx.currentParseContext!.bufferLengths[id]).toBe(2);
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
 

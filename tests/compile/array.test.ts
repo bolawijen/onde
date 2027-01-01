@@ -3,13 +3,13 @@ import { compileStage0 } from "../support/stage0";
 
 test("Stage0 allocates storage for a numeric array literal", async () => {
   const ctx = await compileStage0("const values = [1, 2, 3];");
-  expect(ctx.bufferSizes.length).toBeGreaterThan(0);
+  expect(ctx.currentParseContext!.bufferSizes.length).toBeGreaterThan(0);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
 test("Stage0 allocates nested array literals", async () => {
   const ctx = await compileStage0("const values = [1, [2, 3], 4];");
-  expect(ctx.bufferSizes.length).toBeGreaterThan(0);
+  expect(ctx.currentParseContext!.bufferSizes.length).toBeGreaterThan(0);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 

@@ -35,9 +35,9 @@ test("dynamic Bytes allocation records byte storage and starts empty", () => {
   expect(allocDynamicBytes("bytes", 32, ctx)).toBe(true);
 
   const bytesId = readIntern("bytes", ctx);
-  expect(ctx.bufferSizes[bytesId]).toBe(1);
-  expect(ctx.bufferLengths[bytesId]).toBe(0);
-  expect(ctx.arrayVars[bytesId]).toBe(1);
+  expect(ctx.currentParseContext!.bufferSizes[bytesId]).toBe(1);
+  expect(ctx.currentParseContext!.bufferLengths[bytesId]).toBe(0);
+  expect(ctx.currentParseContext!.arrayVars[bytesId]).toBe(1);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
@@ -52,8 +52,8 @@ test("ArrayBuffer allocation records its fixed byte length", () => {
   const bufferId = writeIntern("buffer", ctx);
 
   expect(allocArrayBufferById(bufferId, 12, ctx)).toBe(true);
-  expect(ctx.bufferSizes[bufferId]).toBe(1);
-  expect(ctx.bufferLengths[bufferId]).toBe(12);
+  expect(ctx.currentParseContext!.bufferSizes[bufferId]).toBe(1);
+  expect(ctx.currentParseContext!.bufferLengths[bufferId]).toBe(12);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
@@ -62,8 +62,8 @@ test("typed byte arrays retain their element width and count", () => {
 
   expect(allocTypedArrayByName("words", "Uint32Array", 4, ctx)).toBe(true);
   const wordsId = readIntern("words", ctx);
-  expect(ctx.bufferSizes[wordsId]).toBe(4);
-  expect(ctx.bufferLengths[wordsId]).toBe(4);
+  expect(ctx.currentParseContext!.bufferSizes[wordsId]).toBe(4);
+  expect(ctx.currentParseContext!.bufferLengths[wordsId]).toBe(4);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
@@ -75,15 +75,15 @@ test("Bytes allocation from a runtime C string registers byte storage", () => {
 
   expect(allocBytesFromCString("bytes", "source", ctx)).toBe(true);
   const bytesId = readIntern("bytes", ctx);
-  expect(ctx.bufferSizes[bytesId]).toBe(1);
-  expect(ctx.bufferLengths[bytesId]).toBe(0);
+  expect(ctx.currentParseContext!.bufferSizes[bytesId]).toBe(1);
+  expect(ctx.currentParseContext!.bufferLengths[bytesId]).toBe(0);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
  
 test("Bytes buffer aliases retain Uint8Array indexing metadata", () => {
   const ctx = compile("function read(bytes: Bytes): number { const buffer = bytes.buffer; return buffer[0]; }");
   const bufferId = readIntern("buffer", ctx);
-  expect(ctx.arrayVars[bufferId]).toBe(UINT8_ARRAY_KIND);
-  expect(ctx.bufferSizes[bufferId]).toBe(1);
+  expect(ctx.currentParseContext!.arrayVars[bufferId]).toBe(UINT8_ARRAY_KIND);
+  expect(ctx.currentParseContext!.bufferSizes[bufferId]).toBe(1);
   expect(Array.from(ctx.warnings)).toEqual([]);
 });

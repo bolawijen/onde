@@ -25,6 +25,6 @@ test("integer function parameters retain annotated number metadata", () => {
 test("integer arrays retain eight-byte element storage", () => {
   const ctx = compile("const values = [1, 2, 3];");
   const id = readIntern("values", ctx);
-  expect(ctx.bufferSizes[id]).toBe(8);
+  expect(ctx.currentParseContext!.bufferSizes[id]).toBe(8);
   expect(Array.from(ctx.warnings)).toEqual([]);
 });

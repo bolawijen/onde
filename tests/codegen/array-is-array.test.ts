@@ -21,9 +21,9 @@ test("Array.isArray emits true only for known array arguments", () => {
 
   const arrayCtx = createTestContext();
   const arrayCall = writeArgList(1, arrayCtx);
-  arrayCtx.arrayVars[3] = 1;
-  arrayCtx.bufferSizes[3] = 8;
-  arrayCtx.bufferLengths[3] = 2;
+  arrayCtx.currentParseContext!.arrayVars[3] = 1;
+  arrayCtx.currentParseContext!.bufferSizes[3] = 8;
+  arrayCtx.currentParseContext!.bufferLengths[3] = 2;
   writeArg(arrayCall, 0, ARG_ARRAY, 3, arrayCtx);
   isArray(arrayCall, arrayCtx);
   expect(Array.from({ length: 5 }, (_, i) => arrayCtx.instructs.getUint8(i)))
@@ -46,8 +46,8 @@ test("Array.isArray emits false for known non-array arguments and no arguments",
     const args = writeArgList(1, ctx);
     const value = item.kind === ARG_STRING ? writeIntern(item.value, ctx) : item.value;
     if (item.kind === ARG_BYTE_BUFFER || item.kind === ARG_TYPED_BUFFER) {
-      ctx.bufferSizes[value] = item.kind === ARG_TYPED_BUFFER ? 2 : 1;
-      ctx.bufferLengths[value] = 1;
+      ctx.currentParseContext!.bufferSizes[value] = item.kind === ARG_TYPED_BUFFER ? 2 : 1;
+      ctx.currentParseContext!.bufferLengths[value] = 1;
     }
     writeArg(args, 0, item.kind, value, ctx);
     isArray(args, ctx);
@@ -65,9 +65,9 @@ test("Array.isArray emits false for known non-array arguments and no arguments",
 test("argument writer rejects array metadata with a non-array element size", () => {
   const ctx = createTestContext();
   const args = writeArgList(1, ctx);
-  ctx.arrayVars[3] = 1;
-  ctx.bufferSizes[3] = 4;
-  ctx.bufferLengths[3] = 2;
+  ctx.currentParseContext!.arrayVars[3] = 1;
+  ctx.currentParseContext!.bufferSizes[3] = 4;
+  ctx.currentParseContext!.bufferLengths[3] = 2;
   expect(() => writeArg(args, 0, ARG_ARRAY, 3, ctx)).toThrow("array argument id out of range");
 });
 
@@ -91,9 +91,9 @@ test("argument writer rejects negative or fractional array lengths", () => {
   for (const length of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
     const ctx = createTestContext();
     const args = writeArgList(1, ctx);
-    ctx.arrayVars[3] = 1;
-    ctx.bufferSizes[3] = 8;
-    ctx.bufferLengths[3] = length;
+    ctx.currentParseContext!.arrayVars[3] = 1;
+    ctx.currentParseContext!.bufferSizes[3] = 8;
+    ctx.currentParseContext!.bufferLengths[3] = length;
     expect(() => writeArg(args, 0, ARG_ARRAY, 3, ctx)).toThrow("array argument id out of range");
   }
 });
@@ -101,22 +101,22 @@ test("argument writer rejects negative or fractional array lengths", () => {
 test("Array.isArray rejects stale array storage metadata", () => {
   const ctx = createTestContext();
   const args = writeArgList(1, ctx);
-  ctx.arrayVars[3] = 1;
-  ctx.bufferSizes[3] = 8;
-  ctx.bufferLengths[3] = 2;
+  ctx.currentParseContext!.arrayVars[3] = 1;
+  ctx.currentParseContext!.bufferSizes[3] = 8;
+  ctx.currentParseContext!.bufferLengths[3] = 2;
   writeArg(args, 0, ARG_ARRAY, 3, ctx);
-  ctx.arrayVars[3] = 0;
+  ctx.currentParseContext!.arrayVars[3] = 0;
   expect(() => isArray(args, ctx)).toThrow("invalid array storage");
 });
 
 test("Array.isArray rejects array storage after its length metadata is cleared", () => {
   const ctx = createTestContext();
   const args = writeArgList(1, ctx);
-  ctx.arrayVars[3] = 1;
-  ctx.bufferSizes[3] = 8;
-  ctx.bufferLengths[3] = 2;
+  ctx.currentParseContext!.arrayVars[3] = 1;
+  ctx.currentParseContext!.bufferSizes[3] = 8;
+  ctx.currentParseContext!.bufferLengths[3] = 2;
   writeArg(args, 0, ARG_ARRAY, 3, ctx);
-  ctx.bufferLengths[3] = undefined;
+  ctx.currentParseContext!.bufferLengths[3] = undefined;
   expect(() => isArray(args, ctx)).toThrow("invalid array storage");
   expect(ctx.instructs.length).toBe(0);
 });
@@ -125,11 +125,11 @@ test("Array.isArray rejects corrupted non-safe array lengths before emitting cod
   for (const length of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
     const ctx = createTestContext();
     const args = writeArgList(1, ctx);
-    ctx.arrayVars[3] = 1;
-    ctx.bufferSizes[3] = 8;
-    ctx.bufferLengths[3] = 2;
+    ctx.currentParseContext!.arrayVars[3] = 1;
+    ctx.currentParseContext!.bufferSizes[3] = 8;
+    ctx.currentParseContext!.bufferLengths[3] = 2;
     writeArg(args, 0, ARG_ARRAY, 3, ctx);
-    ctx.bufferLengths[3] = length;
+    ctx.currentParseContext!.bufferLengths[3] = length;
 
     expect(() => isArray(args, ctx)).toThrow("invalid array storage");
     expect(ctx.instructs.length).toBe(0);
@@ -180,13 +180,13 @@ test("buffer registration and table reset clear stale array identity", () => {
   const ctx = createTestContext();
   ctx.currentParseContext = createParseContext(new Bytes());
   const id = writeIntern("values", ctx);
-  ctx.arrayVars[id] = 1;
+  ctx.currentParseContext!.arrayVars[id] = 1;
   registerBuffer("values", 8, false, 2, ctx);
-  expect(ctx.arrayVars[id]).toBe(0);
+  expect(ctx.currentParseContext!.arrayVars[id]).toBe(0);
 
-  ctx.arrayVars[id] = 1;
+  ctx.currentParseContext!.arrayVars[id] = 1;
   resetTables(ctx);
-  expect(ctx.arrayVars[id]).toBeUndefined();
+  expect(ctx.currentParseContext!.arrayVars[id]).toBeUndefined();
   expect(readIntern("values", ctx)).toBe(id);
 });
 
@@ -204,9 +204,9 @@ test("Array.isArray classifies only the first argument", () => {
 test("Array.isArray accepts a valid zero-length array", () => {
   const ctx = createTestContext();
   const args = writeArgList(1, ctx);
-  ctx.arrayVars[3] = 1;
-  ctx.bufferSizes[3] = 8;
-  ctx.bufferLengths[3] = 0;
+  ctx.currentParseContext!.arrayVars[3] = 1;
+  ctx.currentParseContext!.bufferSizes[3] = 8;
+  ctx.currentParseContext!.bufferLengths[3] = 0;
 
   writeArg(args, 0, ARG_ARRAY, 3, ctx);
   isArray(args, ctx);

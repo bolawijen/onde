@@ -24,8 +24,8 @@ test("source readdirSync lowers getdents64 and returns a runtime string array", 
   const entriesId = getBuffer("entries", ctx);
   expect(entriesId).toBeGreaterThanOrEqual(0);
   expect(bufferSize(entriesId, ctx)).toBe(8);
-  expect(ctx.arrayVars[entriesId]).toBe(1);
-  expect(ctx.bufferSigned[entriesId]).toBe(1);
+  expect(ctx.currentParseContext!.arrayVars[entriesId]).toBe(1);
+  expect(ctx.currentParseContext!.bufferSigned[entriesId]).toBe(1);
 });
 
 test("path.resolve accepts multiple path segments", () => {

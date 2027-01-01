@@ -37,8 +37,8 @@ test("delete clears a constant array index without changing its length", () => {
   const ctx = compile("let values = [7, 11]; delete values[1];");
   const valuesId = readIntern("values", ctx);
 
-  expect(ctx.arrayVars[valuesId]).toBe(1);
-  expect(ctx.bufferLengths[valuesId]).toBe(2);
+  expect(ctx.currentParseContext!.arrayVars[valuesId]).toBe(1);
+  expect(ctx.currentParseContext!.bufferLengths[valuesId]).toBe(2);
   expect(Array.from(ctx.warnings)).toEqual([]);
   expect(Array.from({ length: 5 }, (_, i) => ctx.instructs.getUint8(ctx.instructs.length - 5 + i)))
     .toEqual([0xb8, 1, 0, 0, 0]);
@@ -91,8 +91,8 @@ test("delete resolves a computed key from a folded const string expression", () 
 test("delete lowers a dynamic array index with bounds guards", () => {
   const ctx = compile("let values = [7, 11]; function remove(index: number) { delete values[index]; }");
 
-  expect(ctx.arrayVars[readIntern("values", ctx)]).toBe(1);
-  expect(ctx.bufferLengths[readIntern("values", ctx)]).toBe(2);
+  expect(ctx.currentParseContext!.arrayVars[readIntern("values", ctx)]).toBe(1);
+  expect(ctx.currentParseContext!.bufferLengths[readIntern("values", ctx)]).toBe(2);
   expect(Array.from(ctx.warnings)).toEqual([]);
   // The function parameter remains a runtime value, so the dynamic path emits
   // both negative-index and length checks before its store.

@@ -7,16 +7,16 @@ import { parseStage0 } from "../support/stage0";
 test("typed array constructor allocates fixed word storage", () => {
   const ctx = compile("const words = new Uint16Array(4);");
   const id = readIntern("words", ctx);
-  expect(ctx.bufferSizes[id]).toBe(2);
-  expect(ctx.bufferLengths[id]).toBe(4);
+  expect(ctx.currentParseContext!.bufferSizes[id]).toBe(2);
+  expect(ctx.currentParseContext!.bufferLengths[id]).toBe(4);
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
 test("ArrayBuffer constructor allocates byte backing storage", () => {
   const ctx = compile("const buffer = new ArrayBuffer(16);");
   const id = readIntern("buffer", ctx);
-  expect(ctx.bufferSizes[id]).toBe(1);
-  expect(ctx.bufferLengths[id]).toBe(16);
+  expect(ctx.currentParseContext!.bufferSizes[id]).toBe(1);
+  expect(ctx.currentParseContext!.bufferLengths[id]).toBe(16);
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
@@ -29,7 +29,7 @@ test("DataView constructor retains its backing buffer", () => {
 test("typed array constructors accept zero length", () => {
   const ctx = compile("const bytes = new Uint8Array(0);");
   const id = readIntern("bytes", ctx);
-  expect(ctx.bufferLengths[id]).toBe(0);
+  expect(ctx.currentParseContext!.bufferLengths[id]).toBe(0);
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
 

@@ -5,8 +5,8 @@ import { readIntern } from "../../node_modules/codegen/name";
 test("selfhost parser expands a direct nested array spread", () => {
   const ctx = compile("let values = [1, ...[2, 3], 4];");
   const valuesId = readIntern("values", ctx);
-  expect(ctx.arrayVars[valuesId]).toBe(1);
-  expect(ctx.bufferLengths[valuesId]).toBe(4);
+  expect(ctx.currentParseContext!.arrayVars[valuesId]).toBe(1);
+  expect(ctx.currentParseContext!.bufferLengths[valuesId]).toBe(4);
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
@@ -14,8 +14,8 @@ test("array lowering expands nested array literal spreads recursively", () => {
   const ctx = compile("let values = [0, ...[1, ...[2, 3]], 4];");
   const valuesId = readIntern("values", ctx);
 
-  expect(ctx.arrayVars[valuesId]).toBe(1);
-  expect(ctx.bufferLengths[valuesId]).toBe(5);
+  expect(ctx.currentParseContext!.arrayVars[valuesId]).toBe(1);
+  expect(ctx.currentParseContext!.bufferLengths[valuesId]).toBe(5);
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
@@ -23,8 +23,8 @@ test("empty nested array spread contributes no elements", () => {
   const ctx = compile("let values = [1, ...[], 2];");
   const valuesId = readIntern("values", ctx);
 
-  expect(ctx.arrayVars[valuesId]).toBe(1);
-  expect(ctx.bufferLengths[valuesId]).toBe(2);
+  expect(ctx.currentParseContext!.arrayVars[valuesId]).toBe(1);
+  expect(ctx.currentParseContext!.bufferLengths[valuesId]).toBe(2);
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
@@ -32,7 +32,7 @@ test("array spread from a runtime identifier is rejected instead of miscompiled"
   const ctx = compile("let source = [1, 2]; let values = [...source];");
   const valuesId = readIntern("values", ctx);
 
-  expect(ctx.arrayVars[valuesId]).not.toBe(1);
+  expect(ctx.currentParseContext!.arrayVars[valuesId]).not.toBe(1);
   expect(Array.from(ctx.warnings)).toHaveLength(1);
   expect(Array.from(ctx.warnings)[0]).toContain("requires a nested array literal source");
 });

@@ -18,10 +18,10 @@ test("new TextEncoder().encode lowers through the TextEncoder plugin", () => {
   expect(Array.from(ctx.warnings)).toEqual([]);
   const id = getBuffer("encoded", ctx);
   expect(id).toBeGreaterThanOrEqual(0);
-  expect(ctx.bufferSizes[id]).toBe(1);
-  expect(ctx.arrayVars[id]).toBe(1);
-  expect(ctx.bufferSigned[id]).toBe(0);
-  expect(ctx.bufferLengths[id]).toBe(0);
+  expect(ctx.currentParseContext!.bufferSizes[id]).toBe(1);
+  expect(ctx.currentParseContext!.arrayVars[id]).toBe(1);
+  expect(ctx.currentParseContext!.bufferSigned[id]).toBe(0);
+  expect(ctx.currentParseContext!.bufferLengths[id]).toBe(0);
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
@@ -30,7 +30,7 @@ test("TextEncoder plugin accepts string literals", () => {
   expect(Array.from(ctx.warnings)).toEqual([]);
   const id = getBuffer("encoded", ctx);
   expect(id).toBeGreaterThanOrEqual(0);
-  expect(ctx.bufferSizes[id]).toBe(1);
+  expect(ctx.currentParseContext!.bufferSizes[id]).toBe(1);
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
@@ -51,7 +51,7 @@ test("TextEncoder plugin accepts a string returned from an imported function", a
     expect(Array.from(result.warnings)).toEqual([]);
     const id = getBuffer("encoded", result);
     expect(id).toBeGreaterThanOrEqual(0);
-    expect(result.bufferSizes[id]).toBe(1);
+    expect(result.currentParseContext!.bufferSizes[id]).toBe(1);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
