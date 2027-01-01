@@ -16,7 +16,7 @@ function contains(code: Uint8Array, bytes: number[]): boolean {
 export function expectLoopWatchdog(ctx: CompileContext): void {
   const code = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
   expect(ctx.loopWatchdogOffset).toBeGreaterThanOrEqual(0);
-  expect(ctx.internPool.getUint64(ctx.loopWatchdogOffset)).toBe(LOOP_WATCHDOG_BUDGET);
+  expect(ctx.dataPool.getUint64(ctx.loopWatchdogOffset)).toBe(LOOP_WATCHDOG_BUDGET);
   const patch = ctx.patchKinds.indexOf(PATCH_RIP_REL32);
   expect(patch).toBeGreaterThanOrEqual(0);
   const operand = ctx.patchOffsets[patch];
@@ -33,7 +33,7 @@ export function expectLoopWatchdog(ctx: CompileContext): void {
 export function expectFunctionStackWatchdog(ctx: CompileContext): void {
   const code = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
   expect(ctx.functionStackOffset).toBeGreaterThanOrEqual(0);
-  expect(ctx.internPool.getUint64(ctx.functionStackOffset)).toBe(FUNCTION_STACK_BUDGET_BYTES);
+  expect(ctx.dataPool.getUint64(ctx.functionStackOffset)).toBe(FUNCTION_STACK_BUDGET_BYTES);
   expect(ctx.functionStackWatchdogJumps).toHaveLength(1);
   const patches: number[] = [];
   for (let index = 0; index < ctx.patchOffsets.length; index++)
