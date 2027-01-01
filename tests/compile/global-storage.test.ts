@@ -12,7 +12,7 @@ function globalOffset(ctx: ReturnType<typeof compile>, name: string): number {
 
 function addressableOffsetCount(ctx: ReturnType<typeof compile>): number {
   const offsets: number[] = [];
-  for (const id of ctx.currentParseContext!.identifiers!) {
+  for (const id of ctx.currentParseContext!.fieldNames!) {
     const offset = readGlobalNameOffset(id, ctx);
     if (offset !== undefined && offsets.indexOf(offset) === -1) offsets.push(offset);
   }
@@ -22,7 +22,7 @@ function addressableOffsetCount(ctx: ReturnType<typeof compile>): number {
 function globalRegisterCount(ctx: ReturnType<typeof compile>): number {
   const seen: number[] = [];
   let count = 0;
-  for (const id of ctx.currentParseContext!.identifiers!) {
+  for (const id of ctx.currentParseContext!.fieldNames!) {
     if (seen.includes(id)) continue;
     seen.push(id);
     if (readGlobalNameRegister(id, ctx) !== undefined) count++;
@@ -35,7 +35,7 @@ test("global variables beyond six register aliases use addressable data slots", 
   const ctx = compile(`${declarations}\nlet result = global7;`);
 
   expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.currentParseContext!.identifierValues!).toHaveLength(ctx.currentParseContext!.identifiers!.length);
+  expect(ctx.currentParseContext!.fieldValues!).toHaveLength(ctx.currentParseContext!.fieldNames!.length);
   expect(addressableOffsetCount(ctx)).toBe(9);
   expect(globalRegisterCount(ctx)).toBe(6);
   expect(addressableOffsetCount(ctx)).toBe(9);
@@ -48,7 +48,7 @@ test("global arrays beyond six register aliases reload their data-slot pointer",
   const ctx = compile(`${declarations}\nlet values = [3, 4];\nlet result = values[1];`);
 
   expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.currentParseContext!.identifierValues!).toHaveLength(ctx.currentParseContext!.identifiers!.length);
+  expect(ctx.currentParseContext!.fieldValues!).toHaveLength(ctx.currentParseContext!.fieldNames!.length);
   expect(addressableOffsetCount(ctx)).toBe(9);
   expect(globalRegisterCount(ctx)).toBe(6);
   expect(ctx.patchIndexes).toContain(globalOffset(ctx, "values"));
@@ -60,7 +60,7 @@ test("global object pointers beyond six register aliases use data slots", () => 
   const ctx = compile(`${declarations}\nlet value = { count: 4 };\nlet result = value.count;`);
 
   expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.currentParseContext!.identifierValues!).toHaveLength(ctx.currentParseContext!.identifiers!.length);
+  expect(ctx.currentParseContext!.fieldValues!).toHaveLength(ctx.currentParseContext!.fieldNames!.length);
   expect(addressableOffsetCount(ctx)).toBe(9);
   expect(globalRegisterCount(ctx)).toBe(6);
   expect(ctx.patchIndexes).toContain(globalOffset(ctx, "value"));
@@ -77,7 +77,7 @@ test("functions read and update module globals through data slots", () => {
   `);
 
   expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.currentParseContext!.identifierValues!).toHaveLength(ctx.currentParseContext!.identifiers!.length);
+  expect(ctx.currentParseContext!.fieldValues!).toHaveLength(ctx.currentParseContext!.fieldNames!.length);
   expect(addressableOffsetCount(ctx)).toBe(1);
   expect(ctx.patchIndexes.filter((offset) => offset === globalOffset(ctx, "shared")).length).toBeGreaterThanOrEqual(3);
 });
@@ -87,7 +87,7 @@ test("global typed-array pointers beyond six register aliases use data slots", (
   const ctx = compile(`${declarations}\nlet bytes = new Uint8Array(4);\nlet result = bytes[0];`);
 
   expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.currentParseContext!.identifierValues!).toHaveLength(ctx.currentParseContext!.identifiers!.length);
+  expect(ctx.currentParseContext!.fieldValues!).toHaveLength(ctx.currentParseContext!.fieldNames!.length);
   expect(addressableOffsetCount(ctx)).toBe(9);
   expect(globalRegisterCount(ctx)).toBe(6);
   expect(ctx.patchIndexes).toContain(globalOffset(ctx, "bytes"));
@@ -106,7 +106,7 @@ test("function mutations read and write module globals through data slots", () =
   `);
 
   expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.currentParseContext!.identifierValues!).toHaveLength(ctx.currentParseContext!.identifiers!.length);
+  expect(ctx.currentParseContext!.fieldValues!).toHaveLength(ctx.currentParseContext!.fieldNames!.length);
   expect(addressableOffsetCount(ctx)).toBe(2);
   expect(ctx.patchIndexes).toContain(globalOffset(ctx, "count"));
 });
