@@ -27,7 +27,7 @@ test("object literal getter and setter share one accessor property", () => {
   `);
   const envId = writeIntern("env", ctx);
   const keyId = writeIntern("NODE_ENV", ctx);
-  const layout = ctx.objectLayouts[envId] ?? -1;
+  const layout = ctx.currentParseContext!.objectLayouts[envId] ?? -1;
   const start = ctx.objectPropStarts[layout];
   const slot = ctx.objectPropNames.indexOf(keyId, start);
 
