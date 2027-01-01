@@ -4,6 +4,8 @@ import { moduleDefinitions } from "../../node_modules/global";
 import { resolveGlobalMember, resolveGlobalObjectMember } from "../../node_modules/codegen/global-modules";
 import { env } from "../../node_modules/global/process";
 import { createContext } from "../../node_modules/codegen/context";
+import { createParseContext } from "../../node_modules/parser/parse";
+import { Bytes } from "../../node_modules/bytes";
 import { writeIntern } from "../../node_modules/codegen/name";
 import { resolveNumberConstant } from "../../node_modules/global/Number";
 import { resolveBytesPerElementConstant as resolveInt16ArrayBytes } from "../../node_modules/global/Int16Array";
@@ -43,7 +45,7 @@ test("Number registers its complete namespace in the flat member range", () => {
 });
 
 test("codegen global lookup reads the flat member columns", () => {
-  const context = createContext();
+  const context = createRegistryContext();
   const resolve = (module: string, member: string) =>
     resolveGlobalMember(writeIntern(module, context), writeIntern(member, context), context);
   const start = modules[2][moduleIndex];
@@ -70,7 +72,7 @@ test("internal API resolvers stay out of runtime module members", () => {
 });
 
 test("process env stays registered as an object value", () => {
-  const context = createContext();
+  const context = createRegistryContext();
   const processId = writeIntern("process", context);
   const envId = writeIntern("env", context);
   expect(resolveGlobalMember(processId, envId, context)).toBeUndefined();
@@ -78,7 +80,7 @@ test("process env stays registered as an object value", () => {
 });
 
 test("global compile-time constants resolve from owning API modules", () => {
-  const context = createContext();
+  const context = createRegistryContext();
   const numberConstant = (member: string) =>
     resolveNumberConstant(writeIntern("Number", context), writeIntern(member, context), context);
   const typedArrayConstant = (resolve: typeof resolveInt16ArrayBytes, module: string) =>
@@ -123,3 +125,9 @@ test("Number non-finite constants use the float path in native comparisons", asy
   `);
   expect(result.exitCode).toBe(0);
 });
+
+function createRegistryContext() {
+  const context = createContext();
+  context.currentParseContext = createParseContext(new Bytes());
+  return context;
+}
