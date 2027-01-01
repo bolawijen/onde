@@ -19,7 +19,7 @@ function setStackBudget(ctx: CompileContext, multiplier: bigint): number {
   const reservation = stackReservation(ctx);
   const budget = BigInt(reservation) * multiplier;
   for (let index = 0; index < 8; index++)
-    ctx.internPool.buffer[ctx.functionStackOffset + index] =
+    ctx.dataPool.buffer[ctx.functionStackOffset + index] =
       Number((budget >> BigInt(index * 8)) & 0xffn);
   return reservation;
 }
