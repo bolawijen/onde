@@ -32,8 +32,12 @@ test("ParseContext carries lexer and scanner state", () => {
     internPool: new Bytes(),
     internStarts: [],
     internLengths: [],
+    dataOffsets: [],
     bufferSizes: [], arrayVars: [], integerArrayVars: [], bufferSigned: [],
     bufferLengths: [], bufferByteOffsets: [], bufferBackingIds: [],
+    runtimeStringVars: [], floatVars: [], booleanVars: [], undefinedVars: [],
+    nullVars: [], bigintVars: [], functionVars: [],
+    integerVars: new Uint8Array(0), int32Vars: new Uint8Array(0), contextParams: [],
   };
   expect(eat(parseCtx)).toBe(SyntaxKind.NumericLiteral);
   expect(parseCtx.tokenStart).toBe(2);
