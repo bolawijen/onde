@@ -4,6 +4,8 @@ import { dirname as pathPluginDirname } from "../../node_modules/global/path";
 import { resolveGlobalMember } from "../../node_modules/codegen/global-modules";
 import { SYS_GETCWD } from "../../node_modules/codegen/syscall";
 import { createContext } from "../../node_modules/codegen/context";
+import { createParseContext } from "../../node_modules/parser/parse";
+import { Bytes } from "../../node_modules/bytes";
 import { writeIntern } from "../../node_modules/codegen/name";
 
 test("source path.resolve is registered and lowers a relative runtime path", () => {
@@ -76,6 +78,7 @@ test("path.resolve lowers a function parameter after runtime string guards", () 
 
 test("module resolver uses dirname from the registered path plugin", () => {
   const context = createContext();
+  context.currentParseContext = createParseContext(new Bytes());
   const dirname = resolveGlobalMember(writeIntern("path", context), writeIntern("dirname", context), context);
   expect(dirname).toBe(pathPluginDirname);
 });
