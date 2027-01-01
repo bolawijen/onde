@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
 import { compile } from "../harness";
-import { readIntern } from "../../node_modules/codegen/name";
+import { currentParseContext, readIntern } from "../../node_modules/codegen/name";
 import { readU32 } from "../../node_modules/codegen/args";
 
 function lastBoundKey(ctx: ReturnType<typeof compile>, name = "key"): number {
-  return readU32(ctx.stringVals, readIntern(name, ctx)) ?? -1;
+  return readU32(currentParseContext(ctx).stringVals, readIntern(name, ctx)) ?? -1;
 }
 
 test("selfhost parser expands an object spread in a for-in source", () => {
