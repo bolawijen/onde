@@ -58,6 +58,7 @@ test("createContext returns CompileContext", () => {
   expect("bufferSizes" in compileCtx).toBe(false);
   expect("arrayVars" in compileCtx).toBe(false);
   expect("bufferLengths" in compileCtx).toBe(false);
+  expect("dataOffsets" in compileCtx).toBe(false);
   expect(createParseContext(new Bytes()).fieldNames).toEqual([]);
 });
 
@@ -86,6 +87,7 @@ test("ParseContext native field metadata matches createParseContext layout", () 
   expect(PARSE_CONTEXT_ARRAY_FIELDS).toContain("bufferSizes");
   expect(PARSE_CONTEXT_ARRAY_FIELDS).toContain("arrayVars");
   expect(PARSE_CONTEXT_ARRAY_FIELDS).toContain("bufferLengths");
+  expect(PARSE_CONTEXT_ARRAY_FIELDS).toContain("dataOffsets");
   expect(PARSE_CONTEXT_BYTE_FIELDS).toContain("integerVars");
   expect(PARSE_CONTEXT_BYTE_FIELDS).toContain("int32Vars");
 });
@@ -136,4 +138,21 @@ test("array and buffer metadata stays local and is restored with its ParseContex
   expect(first.bufferLengths[id]).toBe(2);
   expect(first.bufferSigned[id]).toBe(1);
   expect(first.bufferBackingIds[id]).toBe(id);
+});
+
+test("data offsets are local to each ParseContext and checkpointed", () => {
+  const compileCtx = createContext();
+  const first = createParseContext(new Bytes());
+  const second = createParseContext(new Bytes());
+
+  compileCtx.currentParseContext = first;
+  first.dataOffsets[0] = 24;
+  expect(second.dataOffsets[0]).toBeUndefined();
+
+  const snapshot = checkpointContext(compileCtx);
+  first.dataOffsets[0] = 48;
+  restoreContext(compileCtx, snapshot);
+
+  expect(first.dataOffsets[0]).toBe(24);
+  expect(second.dataOffsets[0]).toBeUndefined();
 });
