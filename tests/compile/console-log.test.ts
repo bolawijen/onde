@@ -4,13 +4,21 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { build } from "../../node_modules/compiler";
 import { createContext } from "../../node_modules/codegen/context";
+import { createParseContext } from "../../node_modules/parser/parse";
+import { Bytes } from "../../node_modules/bytes";
 import { resolveMember } from "../../node_modules/compiler/plugin";
 import { resolveGlobalMember as resolveGlobalMemberById } from "../../node_modules/codegen/global-modules";
 import { writeIntern } from "../../node_modules/codegen/name";
 import { compileAndRun } from "../harness";
 
 
-function globalMember(specifier: string, member: string, ctx = createContext()) {
+function testContext() {
+  const ctx = createContext();
+  ctx.currentParseContext = createParseContext(new Bytes());
+  return ctx;
+}
+
+function globalMember(specifier: string, member: string, ctx = testContext()) {
   return resolveGlobalMemberById(writeIntern(specifier, ctx), writeIntern(member, ctx), ctx);
 }
 
@@ -35,7 +43,7 @@ test("console.error writes to stderr", async () => {
 });
 
 test("registered dispatch accepts a nested receiver path without AST intermediates", () => {
-  const ctx = createContext();
+  const ctx = testContext();
   let called = false;
   ctx.modules = [["outer.inner"], ["object"], [0], [1], ["run"], [() => { called = true; return 23; }]];
 
