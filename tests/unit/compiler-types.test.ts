@@ -88,7 +88,7 @@ test("BigInt parameters retain their scalar binding through restore", () => {
 });
 
 test("a shadowed optional string restores both bits of the binding", () => {
-  const ctx = createContext();
+  const ctx = createCompilerContext();
   const id = writeIntern("name", ctx);
   setParameterType(id, "undefined|string", ctx);
   const flags = scalarBindingFlags(id, ctx);

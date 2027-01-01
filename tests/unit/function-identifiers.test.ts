@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { getUint32 } from "../../node_modules/bytes/access";
+import { getUint32, getUint8 } from "../../node_modules/bytes/access";
 import { call, ret } from "../../node_modules/codegen/control-flow";
 import { Bytes } from "../../node_modules/bytes";
 import { createContext } from "../../node_modules/codegen/context";
@@ -30,7 +30,7 @@ test("function identifiers share the ParseContext identifier row", () => {
 
   expect(identifier).toBe(binding);
   expect(parseCtx.fieldNames).toEqual([17]);
-  expect(parseCtx.fieldKinds).toEqual([IDENTIFIER_KIND_UNRESOLVED_FUNCTION]);
+  expect(getUint8(parseCtx.fieldKinds!, 0)).toBe(IDENTIFIER_KIND_UNRESOLVED_FUNCTION);
   expect(parseCtx.identifierCodeOffsets).toEqual([-1]);
   expect(parseCtx.identifierPaths).toEqual([-1]);
   expect(functionOffset(identifier, ctx)).toBeUndefined();

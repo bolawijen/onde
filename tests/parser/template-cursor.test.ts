@@ -15,7 +15,9 @@ test("template interpolation restores the outer parser token after successful ex
   scan.tokenStarts = [0, literal.length];
   scan.tokenEnds = [literal.length, literal.length + 1];
   expect(eat(scan)).toBe(SyntaxKind.TemplateHead);
-  expect(readTemplateLiteral(scan, createContext(), 0)).toBe("a1b2");
+  const compileCtx = createContext();
+  compileCtx.currentParseContext = scan;
+  expect(readTemplateLiteral(scan, compileCtx, 0)).toBe("a1b2");
   expect(scan.tokenKinds).toBe(kinds);
   expect([scan.index, scan.tokenStart, scan.tokenIndex]).toEqual([literal.length, 0, 1]);
   expect(eat(scan)).toBe(SyntaxKind.SemicolonToken);
@@ -29,7 +31,9 @@ test("template interpolation restores the outer parser token after a failed expr
   scan.tokenStarts = [0, literal.length];
   scan.tokenEnds = [literal.length, literal.length + 1];
   expect(eat(scan)).toBe(SyntaxKind.TemplateHead);
-  expect(() => readTemplateLiteral(scan, createContext(), 0))
+  const compileCtx = createContext();
+  compileCtx.currentParseContext = scan;
+  expect(() => readTemplateLiteral(scan, compileCtx, 0))
     .toThrow("unresolved identifier x");
   expect(scan.tokenKinds).toBe(kinds);
   expect([scan.index, scan.tokenStart, scan.tokenIndex]).toEqual([literal.length, 0, 1]);

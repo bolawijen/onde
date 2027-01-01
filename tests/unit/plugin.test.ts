@@ -1,4 +1,6 @@
 import { expect, test } from "bun:test";
+import { Bytes } from "../../node_modules/bytes";
+import { createParseContext } from "../../node_modules/parser/parse";
 import {
   createContext, MODULE_FUNCTION, MODULE_OBJECT,
 } from "../../node_modules/codegen/context";
@@ -26,6 +28,7 @@ test("plugin module table uses numeric loader columns", () => {
 
 test("plugin function resolution follows the numeric loader tag", () => {
   const ctx = createContext();
+  ctx.currentParseContext = createParseContext(new Bytes());
   ctx.modules = loadModules(moduleTable());
 
   expect(resolveFunction("functions", ctx)).toBe(call);

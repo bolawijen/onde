@@ -8,6 +8,7 @@ import { Bytes } from "../../node_modules/bytes";
 test("namespace import reads public aliases from the target ParseContext exports", () => {
   const compileCtx = createContext();
   const parseCtx = createParseContext(new Bytes());
+  compileCtx.currentParseContext = parseCtx;
   const firstModule = createParseContext(new Bytes());
   const importedModule = createParseContext(new Bytes());
   const namespaceId = writeIntern("api", compileCtx);

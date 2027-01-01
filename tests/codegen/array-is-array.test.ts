@@ -11,7 +11,7 @@ import { registerBuffer, resetTables } from "../../node_modules/codegen/tables";
 import { createParseContext } from "../../node_modules/parser/parse";
 
 test("Array.isArray emits true only for known array arguments", () => {
-  const ctx = createContext();
+  const ctx = createTestContext();
   const child = writeArgList(0, ctx);
   const args = writeArgList(1, ctx);
   writeArg(args, 0, ARG_LIST, child, ctx);
@@ -19,7 +19,7 @@ test("Array.isArray emits true only for known array arguments", () => {
   expect(Array.from({ length: 5 }, (_, i) => ctx.instructs.getUint8(i)))
     .toEqual([0xb8, 1, 0, 0, 0]);
 
-  const arrayCtx = createContext();
+  const arrayCtx = createTestContext();
   const arrayCall = writeArgList(1, arrayCtx);
   arrayCtx.arrayVars[3] = 1;
   arrayCtx.bufferSizes[3] = 8;
@@ -42,7 +42,7 @@ test("Array.isArray emits false for known non-array arguments and no arguments",
     { kind: ARG_OBJECT, value: 2 },
   ];
   for (const item of cases) {
-    const ctx = createContext();
+    const ctx = createTestContext();
     const args = writeArgList(1, ctx);
     const value = item.kind === ARG_STRING ? writeIntern(item.value, ctx) : item.value;
     if (item.kind === ARG_BYTE_BUFFER || item.kind === ARG_TYPED_BUFFER) {
@@ -55,7 +55,7 @@ test("Array.isArray emits false for known non-array arguments and no arguments",
       .toEqual([0xb8, 0, 0, 0, 0]);
   }
 
-  const ctx = createContext();
+  const ctx = createTestContext();
   const args = writeArgList(0, ctx);
   isArray(args, ctx);
   expect(Array.from({ length: 5 }, (_, i) => ctx.instructs.getUint8(i)))
@@ -63,7 +63,7 @@ test("Array.isArray emits false for known non-array arguments and no arguments",
 });
 
 test("argument writer rejects array metadata with a non-array element size", () => {
-  const ctx = createContext();
+  const ctx = createTestContext();
   const args = writeArgList(1, ctx);
   ctx.arrayVars[3] = 1;
   ctx.bufferSizes[3] = 4;
@@ -72,13 +72,13 @@ test("argument writer rejects array metadata with a non-array element size", () 
 });
 
 test("argument writer rejects an unregistered array identity", () => {
-  const ctx = createContext();
+  const ctx = createTestContext();
   const args = writeArgList(1, ctx);
   expect(() => writeArg(args, 0, ARG_ARRAY, 3, ctx)).toThrow("array argument id out of range");
 });
 
 test("Array.isArray rejects corrupted array literal metadata", () => {
-  const ctx = createContext();
+  const ctx = createTestContext();
   const child = writeArgList(0, ctx);
   const args = writeArgList(1, ctx);
   writeArg(args, 0, ARG_LIST, child, ctx);
@@ -89,7 +89,7 @@ test("Array.isArray rejects corrupted array literal metadata", () => {
 
 test("argument writer rejects negative or fractional array lengths", () => {
   for (const length of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
-    const ctx = createContext();
+    const ctx = createTestContext();
     const args = writeArgList(1, ctx);
     ctx.arrayVars[3] = 1;
     ctx.bufferSizes[3] = 8;
@@ -99,7 +99,7 @@ test("argument writer rejects negative or fractional array lengths", () => {
 });
 
 test("Array.isArray rejects stale array storage metadata", () => {
-  const ctx = createContext();
+  const ctx = createTestContext();
   const args = writeArgList(1, ctx);
   ctx.arrayVars[3] = 1;
   ctx.bufferSizes[3] = 8;
@@ -110,7 +110,7 @@ test("Array.isArray rejects stale array storage metadata", () => {
 });
 
 test("Array.isArray rejects array storage after its length metadata is cleared", () => {
-  const ctx = createContext();
+  const ctx = createTestContext();
   const args = writeArgList(1, ctx);
   ctx.arrayVars[3] = 1;
   ctx.bufferSizes[3] = 8;
@@ -123,7 +123,7 @@ test("Array.isArray rejects array storage after its length metadata is cleared",
 
 test("Array.isArray rejects corrupted non-safe array lengths before emitting code", () => {
   for (const length of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
-    const ctx = createContext();
+    const ctx = createTestContext();
     const args = writeArgList(1, ctx);
     ctx.arrayVars[3] = 1;
     ctx.bufferSizes[3] = 8;
@@ -137,12 +137,12 @@ test("Array.isArray rejects corrupted non-safe array lengths before emitting cod
 });
 
 test("Array.isArray rejects an invalid argument-list id", () => {
-  const ctx = createContext();
+  const ctx = createTestContext();
   expect(() => isArray(99, ctx)).toThrow("received an invalid argument list");
 });
 
 test("Array.isArray rejects corrupted argument-list offsets before emitting code", () => {
-  const ctx = createContext();
+  const ctx = createTestContext();
   const args = writeArgList(1, ctx);
   ctx.callArgStarts[args] = Number.NaN;
 
@@ -151,7 +151,7 @@ test("Array.isArray rejects corrupted argument-list offsets before emitting code
 });
 
 test("Array.isArray rejects argument lists extending past available slots", () => {
-  const ctx = createContext();
+  const ctx = createTestContext();
   const args = writeArgList(1, ctx);
   ctx.callArgCounts[args] = 2;
 
@@ -160,14 +160,14 @@ test("Array.isArray rejects argument lists extending past available slots", () =
 });
 
 test("Array.isArray rejects an unsupported argument kind", () => {
-  const ctx = createContext();
+  const ctx = createTestContext();
   const args = writeArgList(1, ctx);
   expect(() => isArray(args, ctx)).toThrow("cannot classify an unsupported argument");
   expect(ctx.instructs.length).toBe(0);
 });
 
 test("Array.isArray emits a runtime SoA registry lookup for an unclassified pointer", () => {
-  const ctx = createContext();
+  const ctx = createTestContext();
   const args = writeArgList(1, ctx);
   writeArg(args, 0, ARG_REGISTER, 3, ctx);
   expect(isArray(args, ctx)).toBe(0);
@@ -177,7 +177,7 @@ test("Array.isArray emits a runtime SoA registry lookup for an unclassified poin
 
 
 test("buffer registration and table reset clear stale array identity", () => {
-  const ctx = createContext();
+  const ctx = createTestContext();
   ctx.currentParseContext = createParseContext(new Bytes());
   const id = writeIntern("values", ctx);
   ctx.arrayVars[id] = 1;
@@ -191,7 +191,7 @@ test("buffer registration and table reset clear stale array identity", () => {
 });
 
 test("Array.isArray classifies only the first argument", () => {
-  const ctx = createContext();
+  const ctx = createTestContext();
   const args = writeArgList(2, ctx);
   writeArg(args, 0, ARG_NUMBER, 7, ctx);
   writeArg(args, 1, ARG_REGISTER, 3, ctx);
@@ -202,7 +202,7 @@ test("Array.isArray classifies only the first argument", () => {
 });
 
 test("Array.isArray accepts a valid zero-length array", () => {
-  const ctx = createContext();
+  const ctx = createTestContext();
   const args = writeArgList(1, ctx);
   ctx.arrayVars[3] = 1;
   ctx.bufferSizes[3] = 8;
@@ -216,7 +216,7 @@ test("Array.isArray accepts a valid zero-length array", () => {
 });
 
 test("Array.isArray rejects array literals with corrupted child offsets", () => {
-  const ctx = createContext();
+  const ctx = createTestContext();
   const child = writeArgList(0, ctx);
   const args = writeArgList(1, ctx);
   writeArg(args, 0, ARG_LIST, child, ctx);
@@ -227,7 +227,7 @@ test("Array.isArray rejects array literals with corrupted child offsets", () => 
 });
 
 test("Array.isArray rejects array literals whose child list exceeds available slots", () => {
-  const ctx = createContext();
+  const ctx = createTestContext();
   const args = writeArgList(1, ctx);
   const child = writeArgList(0, ctx);
   writeArg(args, 0, ARG_LIST, child, ctx);
@@ -238,7 +238,7 @@ test("Array.isArray rejects array literals whose child list exceeds available sl
 });
 
 test("Array.isArray rejects array literals with child offsets beyond argument storage", () => {
-  const ctx = createContext();
+  const ctx = createTestContext();
   const child = writeArgList(0, ctx);
   const args = writeArgList(1, ctx);
   writeArg(args, 0, ARG_LIST, child, ctx);
@@ -250,7 +250,7 @@ test("Array.isArray rejects array literals with child offsets beyond argument st
 
 test("Array.isArray rejects negative and fractional array literal child offsets", () => {
   for (const start of [-1, 0.5, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
-    const ctx = createContext();
+    const ctx = createTestContext();
     const child = writeArgList(0, ctx);
     const args = writeArgList(1, ctx);
     writeArg(args, 0, ARG_LIST, child, ctx);
@@ -263,7 +263,7 @@ test("Array.isArray rejects negative and fractional array literal child offsets"
 
 test("Array.isArray rejects non-safe child argument counts", () => {
   for (const count of [0.5, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
-    const ctx = createContext();
+    const ctx = createTestContext();
     const child = writeArgList(0, ctx);
     const args = writeArgList(1, ctx);
     writeArg(args, 0, ARG_LIST, child, ctx);
@@ -275,7 +275,7 @@ test("Array.isArray rejects non-safe child argument counts", () => {
 });
 
 test("Array.isArray rejects array literals with an invalid child list id", () => {
-  const ctx = createContext();
+  const ctx = createTestContext();
   const child = writeArgList(0, ctx);
   const args = writeArgList(1, ctx);
   writeArg(args, 0, ARG_LIST, child, ctx);
@@ -291,7 +291,7 @@ test("Array.isArray rejects array literals with an invalid child list id", () =>
 });
 
 test("Array.isArray rejects array literals with missing child count metadata", () => {
-  const ctx = createContext();
+  const ctx = createTestContext();
   const child = writeArgList(0, ctx);
   const args = writeArgList(1, ctx);
   writeArg(args, 0, ARG_LIST, child, ctx);
@@ -303,7 +303,7 @@ test("Array.isArray rejects array literals with missing child count metadata", (
 
 test("Array.isArray rejects invalid logical argument storage lengths", () => {
   for (const storage of ["kinds", "values"] as const) {
-    const ctx = createContext();
+    const ctx = createTestContext();
     const args = writeArgList(1, ctx);
     writeArg(args, 0, ARG_NUMBER, 7, ctx);
     if (storage === "kinds") ctx.argKinds.length = Number.NaN;
@@ -315,7 +315,7 @@ test("Array.isArray rejects invalid logical argument storage lengths", () => {
 });
 
 test("Array.isArray rejects argument lists with truncated payload storage", () => {
-  const ctx = createContext();
+  const ctx = createTestContext();
   const args = writeArgList(1, ctx);
   ctx.argVals = new Bytes(0);
 
@@ -324,7 +324,7 @@ test("Array.isArray rejects argument lists with truncated payload storage", () =
 });
 
 test("Array.isArray rejects argument lists with truncated kind storage", () => {
-  const ctx = createContext();
+  const ctx = createTestContext();
   const args = writeArgList(1, ctx);
   ctx.argKinds = new Bytes(0);
 
@@ -334,7 +334,7 @@ test("Array.isArray rejects argument lists with truncated kind storage", () => {
 
 test("Array.isArray rejects argument storage that is not a Bytes instance", () => {
   for (const storage of ["kinds", "values"] as const) {
-    const ctx = createContext();
+    const ctx = createTestContext();
     const args = writeArgList(1, ctx);
     const bytes = storage === "kinds" ? ctx.argKinds : ctx.argVals;
     const fakeBytes = {
@@ -352,7 +352,7 @@ test("Array.isArray rejects argument storage that is not a Bytes instance", () =
 
 test("Array.isArray rejects non-byte-array argument backing storage", () => {
   for (const storage of ["kinds", "values"] as const) {
-    const ctx = createContext();
+    const ctx = createTestContext();
     const args = writeArgList(1, ctx);
     if (storage === "kinds")
       ctx.argKinds.buffer = Array.from(ctx.argKinds.buffer) as unknown as Uint8Array;
@@ -366,7 +366,7 @@ test("Array.isArray rejects non-byte-array argument backing storage", () => {
 
 test("Array.isArray rejects argument lists with truncated backing capacity", () => {
   for (const storage of ["kinds", "values"] as const) {
-    const ctx = createContext();
+    const ctx = createTestContext();
     const args = writeArgList(1, ctx);
     if (storage === "kinds") ctx.argKinds.buffer = new Uint8Array(0);
     else ctx.argVals.buffer = new Uint8Array(0);
@@ -378,7 +378,7 @@ test("Array.isArray rejects argument lists with truncated backing capacity", () 
 
 test("Array.isArray rejects backing capacity one byte short of argument storage", () => {
   for (const storage of ["kinds", "values"] as const) {
-    const ctx = createContext();
+    const ctx = createTestContext();
     const args = writeArgList(1, ctx);
     if (storage === "kinds")
       ctx.argKinds.buffer = new Uint8Array(ctx.argKinds.length - 1);
@@ -391,7 +391,7 @@ test("Array.isArray rejects backing capacity one byte short of argument storage"
 });
 
 test("Array.isArray rejects argument lists with missing count metadata", () => {
-  const ctx = createContext();
+  const ctx = createTestContext();
   const args = writeArgList(1, ctx);
   ctx.callArgCounts[args] = undefined as unknown as number;
 
@@ -400,7 +400,7 @@ test("Array.isArray rejects argument lists with missing count metadata", () => {
 });
 
 test("Array.isArray rejects argument lists with missing start metadata", () => {
-  const ctx = createContext();
+  const ctx = createTestContext();
   const args = writeArgList(1, ctx);
   ctx.callArgStarts[args] = undefined as unknown as number;
 
@@ -409,7 +409,7 @@ test("Array.isArray rejects argument lists with missing start metadata", () => {
 });
 
 test("Array.isArray rejects argument-list offsets beyond available slots", () => {
-  const ctx = createContext();
+  const ctx = createTestContext();
   const args = writeArgList(1, ctx);
   ctx.callArgStarts[args] = ctx.argKinds.length + 1;
 
@@ -418,7 +418,7 @@ test("Array.isArray rejects argument-list offsets beyond available slots", () =>
 });
 
 test("Array.isArray rejects safe offsets whose end overflows safe integer range", () => {
-  const ctx = createContext();
+  const ctx = createTestContext();
   const args = writeArgList(1, ctx);
   ctx.callArgStarts[args] = Number.MAX_SAFE_INTEGER;
   ctx.callArgCounts[args] = 1;
@@ -429,7 +429,7 @@ test("Array.isArray rejects safe offsets whose end overflows safe integer range"
 
 test("Array.isArray rejects truncated argument-list metadata tables", () => {
   for (const table of ["starts", "counts"] as const) {
-    const ctx = createContext();
+    const ctx = createTestContext();
     const args = writeArgList(1, ctx);
     if (table === "starts") ctx.callArgStarts.length = 0;
     else ctx.callArgCounts.length = 0;
@@ -441,7 +441,7 @@ test("Array.isArray rejects truncated argument-list metadata tables", () => {
 
 test("Array.isArray rejects array literals with truncated child metadata tables", () => {
   for (const table of ["starts", "counts"] as const) {
-    const ctx = createContext();
+    const ctx = createTestContext();
     const child = writeArgList(0, ctx);
     const args = writeArgList(1, ctx);
     writeArg(args, 0, ARG_LIST, child, ctx);
@@ -455,7 +455,7 @@ test("Array.isArray rejects array literals with truncated child metadata tables"
 
 
 test("numeric argument writes reject unwritable slots before changing argument metadata", () => {
-  const ctx = createContext();
+  const ctx = createTestContext();
   const args = writeArgList(1, ctx);
   ctx.argNumbers = Object.freeze([]) as unknown as number[];
   const kindsBefore = Array.from(ctx.argKinds.buffer);
@@ -469,7 +469,7 @@ test("numeric argument writes reject unwritable slots before changing argument m
 });
 
 test("numeric argument writes reject inherited numeric setters before mutation", () => {
-  const ctx = createContext();
+  const ctx = createTestContext();
   const args = writeArgList(1, ctx);
   let setterCalls = 0;
   const prototype = Object.create(Array.prototype);
@@ -490,7 +490,7 @@ test("numeric argument writes reject inherited numeric setters before mutation",
 });
 
 test("numeric argument writes reject a non-writable array length before mutation", () => {
-  const ctx = createContext();
+  const ctx = createTestContext();
   const args = writeArgList(1, ctx);
   ctx.argNumbers = [] as number[];
   Object.defineProperty(ctx.argNumbers, "length", { writable: false });
@@ -505,7 +505,7 @@ test("numeric argument writes reject a non-writable array length before mutation
 });
 
 test("numeric argument storage must be an array before writes or reads", () => {
-  const ctx = createContext();
+  const ctx = createTestContext();
   const args = writeArgList(1, ctx);
   const originalKinds = Array.from(ctx.argKinds.buffer);
   const originalValues = Array.from(ctx.argVals.buffer);
@@ -592,7 +592,7 @@ test("u32 access rejects non-byte-array backing storage", () => {
 
 test("Array.isArray rejects inherited argument-list metadata slots", () => {
   for (const table of ["starts", "counts"] as const) {
-    const ctx = createContext();
+    const ctx = createTestContext();
     const args = writeArgList(1, ctx);
     const prototype = Object.create(Array.prototype);
     Object.defineProperty(prototype, args, {
@@ -615,7 +615,7 @@ test("Array.isArray rejects inherited argument-list metadata slots", () => {
 
 test("Array.isArray rejects non-array argument metadata storage", () => {
   for (const table of ["starts", "counts"] as const) {
-    const ctx = createContext();
+    const ctx = createTestContext();
     const args = writeArgList(1, ctx);
     if (table === "starts")
       ctx.callArgStarts = Object.assign({ length: 1 }, { 0: 0 }) as unknown as number[];
@@ -629,7 +629,7 @@ test("Array.isArray rejects non-array argument metadata storage", () => {
 
 
 test("argument-list writer rejects unsafe capacity arithmetic before mutation", () => {
-  const ctx = createContext();
+  const ctx = createTestContext();
 
   expect(() => writeArgList(Number.MAX_SAFE_INTEGER, ctx))
     .toThrow("argument-list capacity out of range");
@@ -641,7 +641,7 @@ test("argument-list writer rejects unsafe capacity arithmetic before mutation", 
 
 test("argument-list writer rejects invalid metadata tables before mutation", () => {
   for (const table of ["starts", "counts"] as const) {
-    const ctx = createContext();
+    const ctx = createTestContext();
     if (table === "starts")
       ctx.callArgStarts = Object.assign({ length: 0 }, {}) as unknown as number[];
     else
@@ -652,7 +652,7 @@ test("argument-list writer rejects invalid metadata tables before mutation", () 
     expect(ctx.argVals.length).toBe(0);
   }
 
-  const ctx = createContext();
+  const ctx = createTestContext();
   ctx.callArgStarts.push(0);
   expect(() => writeArgList(1, ctx)).toThrow("invalid argument-list metadata storage");
   expect(ctx.callArgStarts).toEqual([0]);
@@ -664,7 +664,7 @@ test("argument-list writer rejects invalid metadata tables before mutation", () 
 
 test("argument-list writer rejects inherited metadata setters before mutation", () => {
   for (const table of ["starts", "counts"] as const) {
-    const ctx = createContext();
+    const ctx = createTestContext();
     let setterCalls = 0;
     const prototype = Object.create(Array.prototype);
     Object.defineProperty(prototype, "0", {
@@ -686,7 +686,7 @@ test("argument-list writer rejects inherited metadata setters before mutation", 
 
 test("argument-list writer validates byte storage before changing metadata", () => {
   for (const storage of ["kinds", "values"] as const) {
-    const ctx = createContext();
+    const ctx = createTestContext();
     if (storage === "kinds") ctx.argKinds.buffer = [] as unknown as Uint8Array;
     else ctx.argVals.buffer = [] as unknown as Uint8Array;
 
@@ -701,7 +701,7 @@ test("argument-list writer validates byte storage before changing metadata", () 
 
 test("Array.isArray rejects mismatched argument-list metadata table lengths", () => {
   for (const table of ["starts", "counts"] as const) {
-    const ctx = createContext();
+    const ctx = createTestContext();
     const args = writeArgList(1, ctx);
     if (table === "starts") ctx.callArgStarts.push(0);
     else ctx.callArgCounts.push(0);
@@ -713,7 +713,7 @@ test("Array.isArray rejects mismatched argument-list metadata table lengths", ()
 
 
 test("argument-list writer rejects misaligned payload storage before mutation", () => {
-  const ctx = createContext();
+  const ctx = createTestContext();
   ctx.argVals.length = 3;
 
   expect(() => writeArgList(1, ctx))
@@ -727,7 +727,7 @@ test("argument-list writer rejects misaligned payload storage before mutation", 
 
 test("Array.isArray rejects globally misaligned argument payload storage", () => {
   for (const extraBytes of [1, 4]) {
-    const ctx = createContext();
+    const ctx = createTestContext();
     const args = writeArgList(1, ctx);
     ctx.argVals.push(...Array.from({ length: extraBytes }, () => 0));
 
@@ -738,7 +738,7 @@ test("Array.isArray rejects globally misaligned argument payload storage", () =>
 
 
 test("argument-list writer bypasses overridden byte-storage push methods", () => {
-  const ctx = createContext();
+  const ctx = createTestContext();
   ctx.argKinds.push = () => { throw new Error("overridden kinds push"); };
   ctx.argVals.push = () => { throw new Error("overridden values push"); };
 
@@ -753,7 +753,7 @@ test("argument-list writer bypasses overridden byte-storage push methods", () =>
 
 
 test("argument-list writer bypasses overridden byte-storage growth methods", () => {
-  const ctx = createContext();
+  const ctx = createTestContext();
   const rejectGrowth = () => { throw new Error("overridden grow"); };
   (ctx.argKinds as unknown as { grow: () => void }).grow = rejectGrowth;
   (ctx.argVals as unknown as { grow: () => void }).grow = rejectGrowth;
@@ -772,3 +772,9 @@ test("Bytes.writeUtf8 bypasses overridden append methods", () => {
   expect(Array.from(bytes.buffer.subarray(0, bytes.length)))
     .toEqual(Array.from(new TextEncoder().encode("onde")));
 });
+
+function createTestContext() {
+  const ctx = createContext();
+  ctx.currentParseContext = createParseContext(new Bytes());
+  return ctx;
+}

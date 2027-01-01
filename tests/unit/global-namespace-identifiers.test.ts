@@ -6,8 +6,10 @@ import { Bytes } from "../../node_modules/bytes";
 import { writeIntern, writeSymbolIntern } from "../../node_modules/codegen/name";
 import { resolveGlobalMember } from "../../node_modules/codegen/global-modules";
 
-test("JS API module and member names share per-context intern IDs", () => {
+test("JS API module and member names use compile-wide symbol IDs", () => {
   const ctx = createContext();
+  const parseCtx = createParseContext(new Bytes());
+  ctx.currentParseContext = parseCtx;
   const consoleId = writeIntern("console", ctx);
   const logId = writeIntern("log", ctx);
 
