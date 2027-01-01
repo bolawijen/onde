@@ -248,3 +248,11 @@ test("contextual type and from names remain values beside a type declaration", a
   expect(result.exitCode).toBe(0);
   expect(result.stdout).toBe("8\n");
 });
+
+test("function parameter ranges index the canonical parameter name table", () => {
+  const ctx = compile("function first(left, right) { return left; } function second(item) { return item; }");
+  expect(ctx.funcParamStarts).toEqual([0, 2]);
+  expect(ctx.funcParamCounts).toEqual([2, 1]);
+  expect(ctx.functionParameterNameIds).toHaveLength(3);
+  expect("funcParamNames" in ctx).toBe(false);
+});
