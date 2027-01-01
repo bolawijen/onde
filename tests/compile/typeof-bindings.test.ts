@@ -4,7 +4,7 @@ import { compile, compileAndRun } from "../harness";
 function compiledText(source: string): string {
   const ctx = compile(source);
   expect(Array.from(ctx.warnings)).toEqual([]);
-  return new TextDecoder().decode(ctx.internPool.buffer.subarray(0, ctx.internPool.length));
+  return new TextDecoder().decode(ctx.dataPool.buffer.subarray(0, ctx.dataPool.length));
 }
 
 test("typeof initialized undefined binding returns undefined", () => {
