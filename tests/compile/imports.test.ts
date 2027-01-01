@@ -26,7 +26,7 @@ test("lowers a namespace import to an exported module function", async () => {
   });
   expect(functionIdentifierCount(context)).toBe(1);
   expect(context.functionReferenceIdentifiers).toEqual([]);
-  expect(context.objectLayouts).toEqual([]);
+  expect(context.currentParseContext!.objectLayouts).toEqual([]);
   expect(context.instructs.length).toBeGreaterThan(0);
 });
 
@@ -46,7 +46,7 @@ test("namespace aliases also resolve registered global APIs", async () => {
     "entry.ts": 'import * as math from "Math"; math.max(3, 1);',
   });
   expect(context.warnings.size).toBe(0);
-  expect(context.objectLayouts).toEqual([]);
+  expect(context.currentParseContext!.objectLayouts).toEqual([]);
   expect(context.modules[0]).toEqual([]);
   expect(context.instructs.length).toBeGreaterThan(0);
 });
