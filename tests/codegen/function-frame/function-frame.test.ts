@@ -112,7 +112,7 @@ test("global register bindings and local slot identities use separate storage", 
   expect(readGlobalNameRegister(localId, ctx)).toBeUndefined();
   expect(readLocalNameSlot(globalId, ctx)).toBeUndefined();
   expect(readLocalNameSlot(localId, ctx)).toBe(0);
-  expect(ctx.currentParseContext!.identifiers!).toContain(globalId);
+  expect(ctx.currentParseContext!.fieldNames!).toContain(globalId);
   expect(ctx.localNames).toEqual([localId]);
 });
 
@@ -139,7 +139,7 @@ test("name locations preserve local slots separately from global registers", () 
   expect(global).toBeDefined();
   expect(ctx.nameLocationKinds[global!]).toBe(NAME_LOCATION_GLOBAL);
   expect(ctx.nameLocationSlots[global!]).toBe(-1);
-  expect(ctx.nameLocationOffsets[global!]).toBe(11);
+  expect(ctx.nameLocationOffsets[global!]).toBe(0);
   expect(ctx.nameLocationRegisters[global!]).toBe(12);
   ctx.localNames = [];
   const names = ["alpha", "beta", "gamma", "delta", "epsilon", "zeta", "eta"];
@@ -152,10 +152,10 @@ test("name locations preserve local slots separately from global registers", () 
     expect(readNameLocation(id, ctx)).toBe(location);
   }
   expect(readNameLocation(globalId, ctx)).toBe(global);
-  expect(ctx.currentParseContext!.identifiers!).toContain(globalId);
-  expect(readGlobalNameOffset(globalId, ctx)).toBe(11);
-  expect(ctx.currentParseContext!.identifierValues!).toHaveLength(ctx.currentParseContext!.identifiers!.length);
-  expect(ctx.internPool.length).toBe(52);
+  expect(ctx.currentParseContext!.fieldNames!).toContain(globalId);
+  expect(readGlobalNameOffset(globalId, ctx)).toBe(0);
+  expect(ctx.currentParseContext!.fieldValues!).toHaveLength(ctx.currentParseContext!.fieldNames!.length);
+  expect(ctx.dataPool.length).toBe(8);
   expect(ctx.localNames).toHaveLength(7);
 });
 
@@ -184,17 +184,17 @@ test("global data slots grow beyond the legacy register set", () => {
   }
   expect(locations).toHaveLength(100);
   expect(ctx.nameLocationKinds[locations[0]]).toBe(NAME_LOCATION_GLOBAL);
-  expect(ctx.nameLocationOffsets[locations[0]]).toBe(8);
+  expect(ctx.nameLocationOffsets[locations[0]]).toBe(0);
   expect(locations.every((location, index) =>
     ctx.nameLocationKinds[location] === NAME_LOCATION_GLOBAL &&
     (index === 0 || ctx.nameLocationOffsets[location] >=
       ctx.nameLocationOffsets[locations[index - 1]] + 8),
   )).toBe(true);
   expect(ctx.nameLocationRegisters[locations[6]]).toBe(-1);
-  expect(ctx.currentParseContext!.identifierValues!).toHaveLength(ctx.currentParseContext!.identifiers!.length);
-  expect(ctx.currentParseContext!.identifiers!.filter(id => readGlobalNameOffset(id, ctx) !== undefined)).toHaveLength(100);
-  expect(ctx.internPool.length).toBeGreaterThanOrEqual(800);
-  expect(ctx.currentParseContext!.identifiers!.filter(id => readGlobalNameRegister(id, ctx) !== undefined)).toHaveLength(6);
+  expect(ctx.currentParseContext!.fieldValues!).toHaveLength(ctx.currentParseContext!.fieldNames!.length);
+  expect(ctx.currentParseContext!.fieldNames!.filter(id => readGlobalNameOffset(id, ctx) !== undefined)).toHaveLength(100);
+  expect(ctx.dataPool.length).toBeGreaterThanOrEqual(800);
+  expect(ctx.currentParseContext!.fieldNames!.filter(id => readGlobalNameRegister(id, ctx) !== undefined)).toHaveLength(6);
 });
 
 test("canonical name locations load and store through their SoA rows", () => {
@@ -297,6 +297,6 @@ test("global register cache shares identifier payloads with constants and functi
   expect(ctx.nameLocationKinds[location!]).toBe(NAME_LOCATION_GLOBAL);
   expect(ctx.nameLocationRegisters[location!]).toBe(12);
   expect(readGlobalNameRegister(name, ctx)).toBe(12);
-  expect(ctx.currentParseContext!.identifiers!).toEqual([name]);
-  expect(ctx.currentParseContext!.identifierValues!).toHaveLength(1);
+  expect(ctx.currentParseContext!.fieldNames!).toEqual([name]);
+  expect(ctx.currentParseContext!.fieldValues!).toHaveLength(1);
 });
