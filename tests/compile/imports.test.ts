@@ -4,13 +4,18 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { build } from "../../node_modules/compiler";
 import { IDENTIFIER_KIND_FUNCTION } from "../../node_modules/codegen/name";
+import { getUint8 } from "../../node_modules/bytes/access";
 import { compileModules } from "./compile";
 
 function functionIdentifierCount(context: Awaited<ReturnType<typeof compileModules>>): number {
   const modules = context.currentParseContext?.moduleContexts ?? [];
   let count = 0;
-  for (const module of modules)
-    count += module.identifierKinds?.filter(kind => kind === IDENTIFIER_KIND_FUNCTION).length ?? 0;
+  for (const module of modules) {
+    const kinds = module.fieldKinds;
+    if (kinds === undefined) continue;
+    for (let index = 0; index < kinds.length; index++)
+      if (getUint8(kinds, index) === IDENTIFIER_KIND_FUNCTION) count++;
+  }
   return count;
 }
 

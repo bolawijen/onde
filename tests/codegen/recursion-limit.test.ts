@@ -23,9 +23,9 @@ test("separate compile contexts own independent source state", () => {
   first.currentParseContext = createParseContext(new Bytes());
   second.currentParseContext = createParseContext(new Bytes());
   first.instructs.push(0x90);
-  first.currentParseContext.identifiers!.push(1);
+  first.currentParseContext.fieldNames!.push(1);
   expect(second.instructs.length).toBe(0);
-  expect(second.currentParseContext.identifiers).toEqual([]);
+  expect(second.currentParseContext.fieldNames).toEqual([]);
   expect(first.instructs).not.toBe(second.instructs);
-  expect(first.currentParseContext.identifiers).not.toBe(second.currentParseContext.identifiers);
+  expect(first.currentParseContext.fieldNames).not.toBe(second.currentParseContext.fieldNames);
 });
