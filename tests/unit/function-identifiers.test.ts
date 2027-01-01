@@ -81,7 +81,7 @@ test("function definition resolves every recorded call operand", () => {
   patchFunctionReferences(identifier, target, ctx);
 
   expect(functionOffset(identifier, ctx)).toBe(target);
-  expect(parseCtx.fieldKinds![identifier]).toBe(IDENTIFIER_KIND_FUNCTION);
+  expect(getUint8(parseCtx.fieldKinds!, identifier)).toBe(IDENTIFIER_KIND_FUNCTION);
   for (const offset of [first, second]) {
     expect(ctx.instructs.getUint8(offset - 1)).toBe(0xe8);
     expect(offset + 4 + getUint32(ctx.instructs, offset)).toBe(target);
