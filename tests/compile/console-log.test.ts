@@ -62,7 +62,7 @@ test("console.log resolves through the global registry", async () => {
 
     const context = await build(sourcePath, outputPath);
 
-    expect(context.objectLayouts).toEqual([]);
+    expect(context.currentParseContext!.objectLayouts).toEqual([]);
     expect(context.builtins).toEqual([]);
     expect(globalMember("console", "log", context)).toBeFunction();
     expect(globalMember("console", "error", context)).toBeFunction();
