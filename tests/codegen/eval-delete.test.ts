@@ -6,7 +6,7 @@ import { objectPropertySlot, PROP_OBJECT, PROP_UNDEFINED } from "../../node_modu
 test("delete clears a known own object property and evaluates to true", () => {
   const ctx = compile("let state = { value: 17 }; delete state.value;");
   const stateId = readIntern("state", ctx);
-  const layout = ctx.objectLayouts[stateId];
+  const layout = ctx.currentParseContext!.objectLayouts[stateId];
   const slot = objectPropertySlot(layout, "value", ctx);
 
   expect(ctx.objectPropValueTypes[slot]).toBe(PROP_UNDEFINED);
@@ -20,7 +20,7 @@ test("delete clears a known own object property and evaluates to true", () => {
 test("delete clears only the nested property slot", () => {
   const ctx = compile("let state = { nested: { value: 17 } }; delete state.nested.value;");
   const stateId = readIntern("state", ctx);
-  const rootLayout = ctx.objectLayouts[stateId];
+  const rootLayout = ctx.currentParseContext!.objectLayouts[stateId];
   const nestedSlot = objectPropertySlot(rootLayout, "nested", ctx);
   const nestedLayout = ctx.objectPropObjectIds[nestedSlot];
   const valueSlot = objectPropertySlot(nestedLayout, "value", ctx);
@@ -55,7 +55,7 @@ test("delete of an out-of-range array index succeeds without writing", () => {
 test("delete clears a known object property through a computed string key", () => {
   const ctx = compile('let state = { value: 17 }; delete state["value"];');
   const stateId = readIntern("state", ctx);
-  const layout = ctx.objectLayouts[stateId];
+  const layout = ctx.currentParseContext!.objectLayouts[stateId];
   const slot = objectPropertySlot(layout, "value", ctx);
 
   expect(ctx.objectPropValueTypes[slot]).toBe(PROP_UNDEFINED);
@@ -67,7 +67,7 @@ test("delete clears a known object property through a computed string key", () =
 test("delete resolves a computed key from a const string binding", () => {
   const ctx = compile('let state = { value: 17 }; const key = "value"; delete state[key];');
   const stateId = readIntern("state", ctx);
-  const layout = ctx.objectLayouts[stateId];
+  const layout = ctx.currentParseContext!.objectLayouts[stateId];
   const slot = objectPropertySlot(layout, "value", ctx);
 
   expect(ctx.objectPropValueTypes[slot]).toBe(PROP_UNDEFINED);
@@ -79,7 +79,7 @@ test("delete resolves a computed key from a const string binding", () => {
 test("delete resolves a computed key from a folded const string expression", () => {
   const ctx = compile('let state = { value: 17 }; const prefix = "val"; delete state[prefix + "ue"];');
   const stateId = readIntern("state", ctx);
-  const layout = ctx.objectLayouts[stateId];
+  const layout = ctx.currentParseContext!.objectLayouts[stateId];
   const slot = objectPropertySlot(layout, "value", ctx);
 
   expect(ctx.objectPropValueTypes[slot]).toBe(PROP_UNDEFINED);
@@ -124,7 +124,7 @@ test("in reports a deleted own property as absent", () => {
 test("delete resolves the same integer slot for numeric and canonical string keys", () => {
   for (const key of ["0x10", '"16"']) {
     const ctx = compile('let state = { 16: 17, "016": 23 }; delete state[' + key + '];');
-    const layout = ctx.objectLayouts[readIntern("state", ctx)];
+    const layout = ctx.currentParseContext!.objectLayouts[readIntern("state", ctx)];
     expect(ctx.objectPropValueTypes[objectPropertySlot(layout, "16", ctx)]).toBe(PROP_UNDEFINED);
     expect(ctx.objectPropValues[objectPropertySlot(layout, "016", ctx)]).toBe(23);
     expect(ctx.warningMessages).toEqual([]);
