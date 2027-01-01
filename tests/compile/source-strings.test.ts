@@ -120,7 +120,7 @@ test("global String.fromCharCode accepts runtime integer code units", () => {
   const valueId = writeIntern("value", ctx);
 
   expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.runtimeStringVars[valueId]).toBe(1);
+  expect(ctx.currentParseContext!.runtimeStringVars[valueId]).toBe(1);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
@@ -133,7 +133,7 @@ test("global String.fromCharCode joins runtime surrogate pairs", () => {
   const valueId = writeIntern("value", ctx);
 
   expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.runtimeStringVars[valueId]).toBe(1);
+  expect(ctx.currentParseContext!.runtimeStringVars[valueId]).toBe(1);
   expect(ctx.instructs.length).toBeGreaterThan(0);
 });
 
