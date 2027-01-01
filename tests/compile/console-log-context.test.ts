@@ -18,7 +18,7 @@ function containsBytes(source: Uint8Array, expected: Uint8Array): boolean {
 test("console.log compiles its string literal into stdout instructions", () => {
   const ctx = compile('console.log("hello, world");');
   const instructions = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
-  const data = ctx.dataPool.buffer.subarray(0, ctx.dataPool.length);
+  const data = ctx.data.buffer.subarray(0, ctx.data.length);
   const message = new TextEncoder().encode("hello, world\n");
 
   expect(Array.from(ctx.warnings)).toEqual([]);

@@ -22,7 +22,7 @@ test("function liveness records last uses without consuming the function body", 
 
 test("an unsupported access rewinds the pre-tokenized cursor before fallback", () => {
   const scan = createParseContext(toBytes("{ a.b }"));
-  scan.tokenKinds = new Bytes(new Uint8Array([
+  scan.tokens = new Bytes(new Uint8Array([
     SyntaxKind.OpenBraceToken, SyntaxKind.Identifier, SyntaxKind.DotToken,
     SyntaxKind.Identifier, SyntaxKind.CloseBraceToken,
   ]));

@@ -155,7 +155,7 @@ test("name locations preserve local slots separately from global registers", () 
   expect(ctx.currentParseContext!.fieldNames!).toContain(globalId);
   expect(readGlobalNameOffset(globalId, ctx)).toBe(0);
   expect(ctx.currentParseContext!.fieldValues!).toHaveLength(ctx.currentParseContext!.fieldNames!.length);
-  expect(ctx.dataPool.length).toBe(8);
+  expect(ctx.data.length).toBe(8);
   expect(ctx.localNames).toHaveLength(7);
 });
 
@@ -193,7 +193,7 @@ test("global data slots grow beyond the legacy register set", () => {
   expect(ctx.nameLocationRegisters[locations[6]]).toBe(-1);
   expect(ctx.currentParseContext!.fieldValues!).toHaveLength(ctx.currentParseContext!.fieldNames!.length);
   expect(ctx.currentParseContext!.fieldNames!.filter(id => readGlobalNameOffset(id, ctx) !== undefined)).toHaveLength(100);
-  expect(ctx.dataPool.length).toBeGreaterThanOrEqual(800);
+  expect(ctx.data.length).toBeGreaterThanOrEqual(800);
   expect(ctx.currentParseContext!.fieldNames!.filter(id => readGlobalNameRegister(id, ctx) !== undefined)).toHaveLength(6);
 });
 

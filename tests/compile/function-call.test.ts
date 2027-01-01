@@ -84,7 +84,7 @@ test("source typeof of a function call infers a string return", () => {
     let kind = typeof label();
   `);
   expect(Array.from(ctx.warnings)).toEqual([]);
-  const data = new TextDecoder().decode(ctx.dataPool.buffer.subarray(0, ctx.dataPool.length));
+  const data = new TextDecoder().decode(ctx.data.buffer.subarray(0, ctx.data.length));
   expect(data).toContain("string");
 });
 
@@ -94,7 +94,7 @@ test("source typeof of a function call infers a boolean return", () => {
     let kind = typeof enabled();
   `);
   expect(Array.from(ctx.warnings)).toEqual([]);
-  const data = new TextDecoder().decode(ctx.dataPool.buffer.subarray(0, ctx.dataPool.length));
+  const data = new TextDecoder().decode(ctx.data.buffer.subarray(0, ctx.data.length));
   expect(data).toContain("boolean");
 });
 
@@ -105,7 +105,7 @@ test("source typeof call arguments lower runtime string variables", () => {
     consume(typeof message);
   `);
   expect(Array.from(ctx.warnings)).toEqual([]);
-  const data = new TextDecoder().decode(ctx.dataPool.buffer.subarray(0, ctx.dataPool.length));
+  const data = new TextDecoder().decode(ctx.data.buffer.subarray(0, ctx.data.length));
   expect(data).toContain("string");
 });
 
@@ -117,7 +117,7 @@ test("source typeof call arguments classify aliased runtime string variables", (
     consume(typeof message);
   `);
   expect(Array.from(ctx.warnings)).toEqual([]);
-  const data = new TextDecoder().decode(ctx.dataPool.buffer.subarray(0, ctx.dataPool.length));
+  const data = new TextDecoder().decode(ctx.data.buffer.subarray(0, ctx.data.length));
   expect(data).toContain("string");
 });
 
@@ -127,7 +127,7 @@ test("source typeof call arguments select a known truthy conditional branch", ()
     consume(typeof (true ? "yes" : 1));
   `);
   expect(Array.from(ctx.warnings)).toEqual([]);
-  const data = new TextDecoder().decode(ctx.dataPool.buffer.subarray(0, ctx.dataPool.length));
+  const data = new TextDecoder().decode(ctx.data.buffer.subarray(0, ctx.data.length));
   expect(data).toContain("string");
 });
 

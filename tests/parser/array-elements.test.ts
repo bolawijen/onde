@@ -47,20 +47,20 @@ test("pretokenized array elements preserve their token indexes in a parallel col
   const text = "[11, ...[22, 33], 44]";
   const source = bytes(text);
   const tokenContext = createParseContext(source);
-  const tokenKinds = new Bytes(source.length);
+  const tokens = new Bytes(source.length);
   const tokenStarts: number[] = [];
   const tokenEnds: number[] = [];
 
   while (true) {
     const kind = eat(tokenContext);
     if (kind === SyntaxKind.EndOfFileToken) break;
-    tokenKinds.push(kind);
+    tokens.push(kind);
     tokenStarts.push(tokenContext.tokenStart);
     tokenEnds.push(tokenContext.index);
   }
 
   const context = createParseContext(source);
-  context.tokenKinds = tokenKinds;
+  context.tokens = tokens;
   context.tokenStarts = tokenStarts;
   context.tokenEnds = tokenEnds;
   context.tokenIndex = 0;

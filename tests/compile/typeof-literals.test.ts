@@ -4,7 +4,7 @@ import { compile } from "../harness";
 function compiledText(source: string): string {
   const ctx = compile(source);
   expect(Array.from(ctx.warnings)).toEqual([]);
-  return new TextDecoder().decode(ctx.dataPool.buffer.subarray(0, ctx.dataPool.length));
+  return new TextDecoder().decode(ctx.data.buffer.subarray(0, ctx.data.length));
 }
 
 test("typeof numeric literal returns number", () => {

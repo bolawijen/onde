@@ -37,7 +37,7 @@ export function adaptSourceFile(file: SourceFile): ParseContext {
   const text = file.text;
   const source = new TextEncoder().encode(text);
   const parseCtx = createParseContext(Bytes(source));
-  const kinds = parseCtx.tokenKinds = new Bytes();
+  const kinds = parseCtx.tokens = new Bytes();
   const starts: number[] = parseCtx.tokenStarts = [];
   const ends: number[] = parseCtx.tokenEnds = [];
   let character = 0;

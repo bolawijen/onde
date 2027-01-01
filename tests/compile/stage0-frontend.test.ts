@@ -30,7 +30,7 @@ test("Stage0 AST walk feeds all tokens to the shared compiler cursor", () => {
     kinds.push(kind);
   }
   expect(tokens.map(token => token.kind)).toEqual(kinds);
-  expect(context.tokenKinds?.length).toBe(tokens.length);
+  expect(context.tokens?.length).toBe(tokens.length);
 });
 
 test("Stage0 token spans are UTF-8 byte offsets", () => {

@@ -3,7 +3,7 @@ import { compile } from "../harness";
 
 test("CompileContext Bytes fields expose their header length", () => {
   const result = compile(
-    "function size(compileCtx: CompileContext) { return compileCtx.dataPool.length; }",
+    "function size(compileCtx: CompileContext) { return compileCtx.data.length; }",
   );
   expect(Array.from(result.warnings)).toEqual([]);
   expect(result.instructs.length).toBeGreaterThan(0);
