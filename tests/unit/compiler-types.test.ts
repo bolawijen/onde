@@ -5,6 +5,7 @@ import { eat } from "../../node_modules/parser/lexer";
 import { SyntaxKind } from "../../node_modules/syntax";
 import { readAnnotation, skipTypeDeclaration } from "../../node_modules/compiler/types";
 import { createContext } from "../../node_modules/codegen/context";
+import { createParseContext } from "../../node_modules/parser/parse";
 import { setParameterType, scalarBindingFlags, restoreScalarBinding } from "../../node_modules/codegen/binding-types";
 import { writeIntern } from "../../node_modules/codegen/name";
 
@@ -68,7 +69,7 @@ test("skipTypeDeclaration skips interfaces with generic object constraints", () 
 });
 
 test("CompileContext parameters expose SoA fields", () => {
-  const ctx = createContext();
+  const ctx = createCompilerContext();
   const id = writeIntern("compileCtx", ctx);
   setParameterType(id, "CompileContext", ctx);
   expect(ctx.contextParams[id]).toBe(1);
@@ -96,3 +97,9 @@ test("a shadowed optional string restores both bits of the binding", () => {
   expect(ctx.runtimeStringVars[id]).toBe(2);
   expect(ctx.booleanVars[id]).toBe(0);
 });
+
+function createCompilerContext() {
+  const ctx = createContext();
+  ctx.currentParseContext = createParseContext(new Bytes());
+  return ctx;
+}

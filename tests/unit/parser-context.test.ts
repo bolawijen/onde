@@ -4,6 +4,7 @@ import { eat, type ParseContext } from "../../node_modules/parser/lexer";
 import { SyntaxKind } from "../../node_modules/syntax";
 import { createContext, type CompileContext } from "../../node_modules/codegen/context";
 import { createParseContext } from "../../node_modules/parser/parse";
+import { readIntern, readInternText, writeIntern } from "../../node_modules/codegen/name";
 
 function sourceBytes(source: string): Bytes {
   const bytes = new Bytes();
@@ -24,6 +25,9 @@ test("ParseContext carries lexer and scanner state", () => {
     specifierStart: 0,
     moduleSpecifier: "",
     moduleSpecifiers: [],
+    internPool: new Bytes(),
+    internStarts: [],
+    internLengths: [],
   };
   expect(eat(parseCtx)).toBe(SyntaxKind.NumericLiteral);
   expect(parseCtx.tokenStart).toBe(2);
@@ -45,4 +49,21 @@ test("createContext returns CompileContext", () => {
   expect(compileCtx.currentParseContext).toBeUndefined();
   expect("fieldNames" in compileCtx).toBe(false);
   expect(createParseContext(new Bytes()).fieldNames).toEqual([]);
+});
+
+test("intern IDs are local to each ParseContext", () => {
+  const compileCtx = createContext();
+  const first = createParseContext(new Bytes());
+  const second = createParseContext(new Bytes());
+
+  compileCtx.currentParseContext = first;
+  expect(writeIntern("alpha", compileCtx)).toBe(0);
+  compileCtx.currentParseContext = second;
+  expect(writeIntern("beta", compileCtx)).toBe(0);
+  expect(readIntern("alpha", compileCtx)).toBe(-1);
+  expect(readInternText(0, compileCtx)).toBe("beta");
+
+  compileCtx.currentParseContext = first;
+  expect(readInternText(0, compileCtx)).toBe("alpha");
+  expect(readIntern("alpha", compileCtx)).toBe(0);
 });
