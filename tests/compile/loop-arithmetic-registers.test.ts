@@ -54,8 +54,8 @@ test("Int32 multiply-add loop uses 32-bit operations and defers sign extension",
   });
   const xId = readIntern("x", ctx);
   const yId = readIntern("y", ctx);
-  expect(ctx.int32Vars[xId]).toBe(1);
-  expect(ctx.int32Vars[yId]).toBe(1);
+  expect(ctx.currentParseContext!.int32Vars[xId]).toBe(1);
+  expect(ctx.currentParseContext!.int32Vars[yId]).toBe(1);
   const scan = createParseContext(new Bytes(scanSource));
   const headerEnd = new TextDecoder().decode(scanSource).indexOf("; i < 100;") + 1;
   scan.index = headerEnd;
