@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { COMPILER_CONTEXT_FIELDS } from "../../node_modules/codegen/eval-property-access";
+import { PARSE_CONTEXT_FIELDS } from "../../node_modules/parser/context-fields";
 import { compileAndRun } from "../harness";
 
 test("Array instance push and pop preserve mutation, return values, and length at runtime", async () => {
@@ -130,10 +130,10 @@ test("Array.push consumes a full instruction's computed bytes in source order", 
 });
 
 test("context column slices copy words and keep the receiver across a computed bound", async () => {
-  const slot = COMPILER_CONTEXT_FIELDS.indexOf("internStarts");
+  const slot = PARSE_CONTEXT_FIELDS.indexOf("internStarts");
   const result = await compileAndRun(`
     function start() { return 1; }
-    function snapshot(ctx: CompileContext) {
+    function snapshot(ctx: ParseContext) {
       const copy = ctx.internStarts.slice();
       const tail = ctx.internStarts.slice(start(), 3);
       ctx.internStarts[1] = 99;
@@ -150,9 +150,9 @@ test("context column slices copy words and keep the receiver across a computed b
 });
 
 test("word column searches honor the start index and return membership or the first slot", async () => {
-  const slot = COMPILER_CONTEXT_FIELDS.indexOf("internStarts");
+  const slot = PARSE_CONTEXT_FIELDS.indexOf("internStarts");
   const result = await compileAndRun(`
-    function find(ctx: CompileContext, key: number) {
+    function find(ctx: ParseContext, key: number) {
       if (!ctx.internStarts.includes(key)) process.exit(1);
       if (ctx.internStarts.includes(key, 4)) process.exit(2);
       console.log(ctx.internStarts.indexOf(key, 1));
