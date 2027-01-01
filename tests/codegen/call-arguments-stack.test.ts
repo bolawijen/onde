@@ -5,8 +5,8 @@ import { pushReg } from "../../node_modules/codegen/control-flow";
 
 function contextWithProcessStack() {
   const ctx = createContext();
-  ctx.processStackBaseOffset = ctx.internPool.length;
-  ctx.internPool.push(new Uint8Array(8));
+  ctx.processStackBaseOffset = ctx.dataPool.length;
+  ctx.dataPool.push(new Uint8Array(8));
   return ctx;
 }
 
