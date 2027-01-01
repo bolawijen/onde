@@ -8,6 +8,7 @@ import { PARSE_CONTEXT_FIELDS, PARSE_CONTEXT_ARRAY_FIELDS, PARSE_CONTEXT_BYTE_FI
 import { COMPILER_CONTEXT_ARRAY_FIELDS } from "../../node_modules/codegen/eval-property-access";
 import { checkpointContext, restoreContext } from "../../node_modules/codegen/checkpoint";
 import { readIntern, readInternText, writeIntern } from "../../node_modules/codegen/name";
+import { readU32, writeU32 } from "../../node_modules/codegen/args";
 import { setParameterType } from "../../node_modules/codegen/binding-types";
 
 function sourceBytes(source: string): Bytes {
@@ -30,6 +31,7 @@ test("ParseContext carries lexer and scanner state", () => {
     moduleSpecifier: "",
     moduleSpecifiers: [],
     internPool: new Bytes(),
+    stringVals: new Bytes(),
     internStarts: [],
     internLengths: [],
     dataOffsets: [],
@@ -94,6 +96,7 @@ test("ParseContext native field metadata matches createParseContext layout", () 
   expect(PARSE_CONTEXT_ARRAY_FIELDS).toContain("bufferLengths");
   expect(PARSE_CONTEXT_ARRAY_FIELDS).toContain("dataOffsets");
   expect(COMPILER_CONTEXT_ARRAY_FIELDS).not.toContain("dataOffsets");
+  expect(PARSE_CONTEXT_BYTE_FIELDS).toContain("stringVals");
   expect(PARSE_CONTEXT_BYTE_FIELDS).toContain("integerVars");
   expect(PARSE_CONTEXT_BYTE_FIELDS).toContain("int32Vars");
 });
@@ -161,4 +164,24 @@ test("data offsets are local to each ParseContext and checkpointed", () => {
 
   expect(first.dataOffsets[0]).toBe(24);
   expect(second.dataOffsets[0]).toBeUndefined();
+});
+
+test("string value slots are local to each ParseContext", () => {
+  const compileCtx = createContext();
+  const first = createParseContext(new Bytes());
+  const second = createParseContext(new Bytes());
+
+  compileCtx.currentParseContext = first;
+  const nameId = writeIntern("message", compileCtx);
+  writeU32(first.stringVals, nameId, 77);
+
+  expect(readU32(first.stringVals, nameId)).toBe(77);
+  expect(readU32(second.stringVals, nameId)).toBeUndefined();
+
+  const snapshot = checkpointContext(compileCtx);
+  writeU32(first.stringVals, nameId, 99);
+  restoreContext(compileCtx, snapshot);
+
+  expect(readU32(first.stringVals, nameId)).toBe(77);
+  expect(readU32(second.stringVals, nameId)).toBeUndefined();
 });
