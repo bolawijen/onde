@@ -18,5 +18,5 @@ test("null initializer marks one binding as null", () => {
   const ctx = compile("const value = null;");
   const id = readIntern("value", ctx);
   expect(id).toBeGreaterThanOrEqual(0);
-  expect(ctx.nullVars[id]).toBe(1);
+  expect(ctx.currentParseContext!.nullVars[id]).toBe(1);
 });

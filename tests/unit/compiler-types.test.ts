@@ -5,7 +5,6 @@ import { eat } from "../../node_modules/parser/lexer";
 import { SyntaxKind } from "../../node_modules/syntax";
 import { readAnnotation, skipTypeDeclaration } from "../../node_modules/compiler/types";
 import { createContext } from "../../node_modules/codegen/context";
-import { createParseContext } from "../../node_modules/parser/parse";
 import { setParameterType, scalarBindingFlags, restoreScalarBinding } from "../../node_modules/codegen/binding-types";
 import { writeIntern } from "../../node_modules/codegen/name";
 
@@ -72,7 +71,7 @@ test("CompileContext parameters expose SoA fields", () => {
   const ctx = createCompilerContext();
   const id = writeIntern("compileCtx", ctx);
   setParameterType(id, "CompileContext", ctx);
-  expect(ctx.contextParams[id]).toBe(1);
+  expect(ctx.currentParseContext!.contextParams[id]).toBe(1);
 });
 
 
@@ -81,10 +80,10 @@ test("BigInt parameters retain their scalar binding through restore", () => {
   const id = writeIntern("value", ctx);
   setParameterType(id, "bigint", ctx);
   const flags = scalarBindingFlags(id, ctx);
-  expect(ctx.bigintVars[id]).toBe(1);
-  ctx.bigintVars[id] = 0;
+  expect(ctx.currentParseContext!.bigintVars[id]).toBe(1);
+  ctx.currentParseContext!.bigintVars[id] = 0;
   restoreScalarBinding(id, flags, ctx);
-  expect(ctx.bigintVars[id]).toBe(1);
+  expect(ctx.currentParseContext!.bigintVars[id]).toBe(1);
 });
 
 test("a shadowed optional string restores both bits of the binding", () => {
@@ -94,8 +93,8 @@ test("a shadowed optional string restores both bits of the binding", () => {
   const flags = scalarBindingFlags(id, ctx);
   setParameterType(id, "boolean", ctx);
   restoreScalarBinding(id, flags, ctx);
-  expect(ctx.runtimeStringVars[id]).toBe(2);
-  expect(ctx.booleanVars[id]).toBe(0);
+  expect(ctx.currentParseContext!.runtimeStringVars[id]).toBe(2);
+  expect(ctx.currentParseContext!.booleanVars[id]).toBe(0);
 });
 
 function createCompilerContext() {

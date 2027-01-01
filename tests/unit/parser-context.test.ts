@@ -4,6 +4,8 @@ import { eat, type ParseContext } from "../../node_modules/parser/lexer";
 import { SyntaxKind } from "../../node_modules/syntax";
 import { createContext, type CompileContext } from "../../node_modules/codegen/context";
 import { createParseContext } from "../../node_modules/parser/parse";
+import { PARSE_CONTEXT_FIELDS, PARSE_CONTEXT_ARRAY_FIELDS, PARSE_CONTEXT_BYTE_FIELDS } from "../../node_modules/parser/context-fields";
+import { checkpointContext, restoreContext } from "../../node_modules/codegen/checkpoint";
 import { readIntern, readInternText, writeIntern } from "../../node_modules/codegen/name";
 
 function sourceBytes(source: string): Bytes {
@@ -48,6 +50,8 @@ test("createContext returns CompileContext", () => {
   const compileCtx: CompileContext = createContext();
   expect(compileCtx.currentParseContext).toBeUndefined();
   expect("fieldNames" in compileCtx).toBe(false);
+  expect("integerVars" in compileCtx).toBe(false);
+  expect("contextParams" in compileCtx).toBe(false);
   expect(createParseContext(new Bytes()).fieldNames).toEqual([]);
 });
 
@@ -66,4 +70,29 @@ test("intern IDs are local to each ParseContext", () => {
   compileCtx.currentParseContext = first;
   expect(readInternText(0, compileCtx)).toBe("alpha");
   expect(readIntern("alpha", compileCtx)).toBe(0);
+});
+
+test("ParseContext native field metadata matches createParseContext layout", () => {
+  const parseCtx = createParseContext(new Bytes());
+  expect(PARSE_CONTEXT_FIELDS).toEqual(Object.keys(parseCtx));
+  expect(PARSE_CONTEXT_ARRAY_FIELDS).toContain("runtimeStringVars");
+  expect(PARSE_CONTEXT_ARRAY_FIELDS).toContain("contextParams");
+  expect(PARSE_CONTEXT_BYTE_FIELDS).toContain("integerVars");
+  expect(PARSE_CONTEXT_BYTE_FIELDS).toContain("int32Vars");
+});
+
+test("checkpoint restores scalar binding columns with their owning ParseContext", () => {
+  const compileCtx = createContext();
+  const parseCtx = createParseContext(new Bytes());
+  compileCtx.currentParseContext = parseCtx;
+  const id = writeIntern("value", compileCtx);
+  setParameterType(id, "number", compileCtx);
+
+  const snapshot = checkpointContext(compileCtx);
+  setParameterType(id, "string", compileCtx);
+  expect(parseCtx.runtimeStringVars[id]).toBe(1);
+  restoreContext(compileCtx, snapshot);
+
+  expect(parseCtx.integerVars[id]).toBe(1);
+  expect(parseCtx.runtimeStringVars[id]).toBe(0);
 });

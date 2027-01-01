@@ -153,7 +153,7 @@ test("if comparisons accept numeric results from recursive calls", () => {
     const result = fib(10);
     if (result === 55) { let matched = 1; }
   `);
-  expect(ctx.integerVars[readIntern("result", ctx)]).toBe(1);
+  expect(ctx.currentParseContext!.integerVars[readIntern("result", ctx)]).toBe(1);
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
 
