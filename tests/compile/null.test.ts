@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { compile } from "../harness";
+import { readIntern } from "../../node_modules/codegen/name";
 
 test("null literal compiles as a primary expression", () => {
   const ctx = compile("null;");
@@ -15,10 +16,7 @@ test("null strict equality folds as one binary expression", () => {
 
 test("null initializer marks one binding as null", () => {
   const ctx = compile("const value = null;");
-  const id = ctx.internStarts.findIndex((start, index) =>
-    ctx.internLengths[index] === 5 &&
-    new TextDecoder().decode(ctx.internPool.buffer.subarray(start, start + 5)) === "value"
-  );
+  const id = readIntern("value", ctx);
   expect(id).toBeGreaterThanOrEqual(0);
   expect(ctx.nullVars[id]).toBe(1);
 });
