@@ -19,5 +19,5 @@ test("numeric constants are inlined when passed to function calls", () => {
   expect(readNumericConstant(id, ctx)).toBe(0);
   expect(readGlobalNameRegister(id, ctx)).toBeUndefined();
   expect(ctx.callFuncs).toHaveLength(1);
-  expect(ctx.currentParseContext!.identifiers![ctx.callFuncs[0]]).toBe(readIntern("identity", ctx));
+  expect(ctx.currentParseContext!.fieldNames![ctx.callFuncs[0]]).toBe(readIntern("identity", ctx));
 });
