@@ -10,7 +10,7 @@ test("computed object assignments update known own-property slots", () => {
     'state[0x10] = 12; state.nested["inner"] = 11; ' +
     'const valueType = typeof state["value"];',
   );
-  const stateLayout = ctx.objectLayouts[readIntern("state", ctx)];
+  const stateLayout = ctx.currentParseContext!.objectLayouts[readIntern("state", ctx)];
   const valueSlot = objectPropertySlot(stateLayout, "value", ctx);
   const numericSlot = objectPropertySlot(stateLayout, "16", ctx);
   const nestedSlot = objectPropertySlot(stateLayout, "nested", ctx);
@@ -30,7 +30,7 @@ test("computed object compound assignments update the existing value slot", () =
   const ctx = compile(
     'let state = { count: 5 }; state["count"] += 3;',
   );
-  const layout = ctx.objectLayouts[readIntern("state", ctx)];
+  const layout = ctx.currentParseContext!.objectLayouts[readIntern("state", ctx)];
   const slot = objectPropertySlot(layout, "count", ctx);
 
   expect(ctx.objectPropValueTypes[slot]).toBe(PROP_NUMBER);
@@ -48,7 +48,7 @@ test("computed object float compounds use SSE2 and promote integer slots", () =>
 
   for (const [source, property, opcode] of cases) {
     const ctx = compile(source);
-    const layout = ctx.objectLayouts[readIntern("state", ctx)];
+    const layout = ctx.currentParseContext!.objectLayouts[readIntern("state", ctx)];
     const slot = objectPropertySlot(layout, property, ctx);
     const bytes = ctx.instructs.buffer.subarray(0, ctx.instructs.length);
     let hasOpcode = false;
@@ -67,7 +67,7 @@ test("computed object float compounds use SSE2 and promote integer slots", () =>
 
 test("computed object float compounds reject unsupported modulo without corrupting the slot", () => {
   const ctx = compile('let state = { count: 1.5 }; state["count"] %= 2;');
-  const layout = ctx.objectLayouts[readIntern("state", ctx)];
+  const layout = ctx.currentParseContext!.objectLayouts[readIntern("state", ctx)];
   const slot = objectPropertySlot(layout, "count", ctx);
 
   expect(Array.from(ctx.warnings).length).toBeGreaterThan(0);
@@ -76,7 +76,7 @@ test("computed object float compounds reject unsupported modulo without corrupti
 
 test("computed object string compounds retain the string property type", () => {
   const ctx = compile('let state = { name: "a" }; state["name"] += "b";');
-  const layout = ctx.objectLayouts[readIntern("state", ctx)];
+  const layout = ctx.currentParseContext!.objectLayouts[readIntern("state", ctx)];
   const slot = objectPropertySlot(layout, "name", ctx);
 
   expect(Array.from(ctx.warnings)).toEqual([]);

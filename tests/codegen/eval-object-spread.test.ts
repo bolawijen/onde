@@ -6,7 +6,7 @@ import { objectPropertySlot, PROP_NUMBER, PROP_OBJECT } from "../../node_modules
 test("selfhost parser expands a direct object spread", () => {
   const ctx = compile("let state = { ...{ value: 7 } };");
   const stateId = readIntern("state", ctx);
-  const layout = ctx.objectLayouts[stateId];
+  const layout = ctx.currentParseContext!.objectLayouts[stateId];
   const valueSlot = objectPropertySlot(layout, "value", ctx);
   expect(ctx.objectPropValueTypes[valueSlot]).toBe(PROP_NUMBER);
   expect(ctx.objectPropValues[valueSlot]).toBe(7);
@@ -18,7 +18,7 @@ test("object lowering expands nested literal spreads and keeps last-write wins",
     "let state = { ...{ value: 7, nested: { inner: 9 } }, value: 11 };",
   );
   const stateId = readIntern("state", ctx);
-  const layout = ctx.objectLayouts[stateId];
+  const layout = ctx.currentParseContext!.objectLayouts[stateId];
   const valueSlot = objectPropertySlot(layout, "value", ctx);
   const nestedSlot = objectPropertySlot(layout, "nested", ctx);
   const nestedLayout = ctx.objectPropObjectIds[nestedSlot];
@@ -35,7 +35,7 @@ test("object spread from a runtime identifier is rejected instead of ignored", (
   const ctx = compile("let source = { value: 7 }; let state = { ...source };");
   const stateId = readIntern("state", ctx);
 
-  expect(ctx.objectLayouts[stateId]).toBeUndefined();
+  expect(ctx.currentParseContext!.objectLayouts[stateId]).toBeUndefined();
   expect(Array.from(ctx.warnings)).toHaveLength(1);
   expect(Array.from(ctx.warnings)[0]).toMatch(/^object literal at byte [0-9]+ is not lowered$/);
 });
@@ -43,7 +43,7 @@ test("object spread from a runtime identifier is rejected instead of ignored", (
 test("nested runtime object spreads do not claim a child layout", () => {
   const ctx = compile("let source = { value: 7 }; let state = { nested: { ...source }, count: 3 };");
   const stateId = readIntern("state", ctx);
-  const layout = ctx.objectLayouts[stateId];
+  const layout = ctx.currentParseContext!.objectLayouts[stateId];
   const nestedSlot = objectPropertySlot(layout, "nested", ctx);
   const countSlot = objectPropertySlot(layout, "count", ctx);
 
@@ -56,7 +56,7 @@ test("nested runtime object spreads do not claim a child layout", () => {
 test("a later object spread overwrites an earlier property assignment", () => {
   const ctx = compile("let state = { value: 7, ...{ value: 11 } };");
   const stateId = readIntern("state", ctx);
-  const layout = ctx.objectLayouts[stateId];
+  const layout = ctx.currentParseContext!.objectLayouts[stateId];
   const valueSlot = objectPropertySlot(layout, "value", ctx);
 
   expect(ctx.objectPropCounts[layout]).toBe(1);

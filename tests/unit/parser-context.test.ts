@@ -8,6 +8,7 @@ import { PARSE_CONTEXT_FIELDS, PARSE_CONTEXT_ARRAY_FIELDS, PARSE_CONTEXT_BYTE_FI
 import { COMPILER_CONTEXT_ARRAY_FIELDS } from "../../node_modules/codegen/eval-property-access";
 import { checkpointContext, restoreContext } from "../../node_modules/codegen/checkpoint";
 import { readIntern, readInternText, writeIntern } from "../../node_modules/codegen/name";
+import { objectLayoutForName } from "../../node_modules/codegen/tables";
 import { readU32, writeU32 } from "../../node_modules/codegen/args";
 import { setParameterType } from "../../node_modules/codegen/binding-types";
 
@@ -40,7 +41,7 @@ test("ParseContext carries lexer and scanner state", () => {
     runtimeStringVars: [], floatVars: [], booleanVars: [], undefinedVars: [],
     nullVars: [], bigintVars: [], functionVars: [],
     integerVars: new Uint8Array(0), int32Vars: new Uint8Array(0), contextParams: [],
-    blobLengths: [], blobOffsets: [], blobTypes: [],
+    blobLengths: [], blobOffsets: [], blobTypes: [], objectLayouts: [],
   };
   expect(eat(parseCtx)).toBe(SyntaxKind.NumericLiteral);
   expect(parseCtx.tokenStart).toBe(2);
@@ -67,6 +68,7 @@ test("createContext returns CompileContext", () => {
   expect("arrayVars" in compileCtx).toBe(false);
   expect("bufferLengths" in compileCtx).toBe(false);
   expect("dataOffsets" in compileCtx).toBe(false);
+  expect("objectLayouts" in compileCtx).toBe(false);
   expect(createParseContext(new Bytes()).fieldNames).toEqual([]);
 });
 
@@ -99,7 +101,9 @@ test("ParseContext native field metadata matches createParseContext layout", () 
   expect(PARSE_CONTEXT_ARRAY_FIELDS).toContain("blobLengths");
   expect(PARSE_CONTEXT_ARRAY_FIELDS).toContain("blobOffsets");
   expect(PARSE_CONTEXT_ARRAY_FIELDS).toContain("blobTypes");
+  expect(PARSE_CONTEXT_ARRAY_FIELDS).toContain("objectLayouts");
   expect(COMPILER_CONTEXT_ARRAY_FIELDS).not.toContain("dataOffsets");
+  expect(COMPILER_CONTEXT_ARRAY_FIELDS).not.toContain("objectLayouts");
   expect(PARSE_CONTEXT_BYTE_FIELDS).toContain("stringVals");
   expect(PARSE_CONTEXT_BYTE_FIELDS).toContain("integerVars");
   expect(PARSE_CONTEXT_BYTE_FIELDS).toContain("int32Vars");
@@ -215,4 +219,32 @@ test("blob metadata is local to each ParseContext and checkpointed", () => {
   expect(first.blobOffsets[id]).toBe(128);
   expect(first.blobTypes[id]).toBe(256);
   expect(second.blobLengths[id]).toBeUndefined();
+});
+
+test("object layout name mappings are local to each ParseContext and checkpointed", () => {
+  const compileCtx = createContext();
+  const first = createParseContext(new Bytes());
+  const second = createParseContext(new Bytes());
+
+  compileCtx.currentParseContext = first;
+  const firstId = writeIntern("record", compileCtx);
+  expect(firstId).toBe(0);
+  first.objectLayouts[firstId] = 7;
+
+  compileCtx.currentParseContext = second;
+  const secondId = writeIntern("other", compileCtx);
+  expect(secondId).toBe(0);
+  second.objectLayouts[secondId] = 11;
+
+  expect(objectLayoutForName("other", compileCtx)).toBe(11);
+  expect(objectLayoutForName("record", compileCtx)).toBe(-1);
+
+  const snapshot = checkpointContext(compileCtx);
+  second.objectLayouts[secondId] = 19;
+  restoreContext(compileCtx, snapshot);
+  expect(second.objectLayouts[secondId]).toBe(11);
+
+  compileCtx.currentParseContext = first;
+  expect(objectLayoutForName("record", compileCtx)).toBe(7);
+  expect(first.objectLayouts[firstId]).toBe(7);
 });

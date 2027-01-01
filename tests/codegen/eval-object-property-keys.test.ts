@@ -7,7 +7,7 @@ import { parseStage0 } from "../support/stage0";
 test("numeric object keys are normalized into property slots", () => {
   const ctx = compile('const record = { 1: "one" };');
   const id = readIntern("record", ctx);
-  const layout = ctx.objectLayouts[id];
+  const layout = ctx.currentParseContext!.objectLayouts[id];
   expect(ctx.objectPropCounts[layout]).toBe(1);
   expect(Array.from(ctx.warnings)).toEqual([]);
 });
@@ -15,7 +15,7 @@ test("numeric object keys are normalized into property slots", () => {
 test("equivalent numeric and string keys use one last-write-wins slot", () => {
   const ctx = compile('const record = { 1: "first", "1": "last" };');
   const id = readIntern("record", ctx);
-  const layout = ctx.objectLayouts[id];
+  const layout = ctx.currentParseContext!.objectLayouts[id];
   expect(ctx.objectPropCounts[layout]).toBe(1);
   expect(Array.from(ctx.warnings)).toEqual([]);
 });

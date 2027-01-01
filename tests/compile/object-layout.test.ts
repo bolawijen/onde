@@ -39,7 +39,7 @@ test("compound numeric property assignment preserves the receiver property type"
   `);
 
   const stateId = readIntern("state", ctx);
-  const layout = ctx.objectLayouts[stateId];
+  const layout = ctx.currentParseContext!.objectLayouts[stateId];
   const countSlot = objectPropertySlot(layout, "count", ctx);
 
   expect(ctx.objectPropValueTypes[countSlot]).toBe(PROP_NUMBER);
@@ -54,7 +54,7 @@ test("string property addition widens a numeric receiver to string", () => {
   `);
 
   const stateId = readIntern("state", ctx);
-  const layout = ctx.objectLayouts[stateId];
+  const layout = ctx.currentParseContext!.objectLayouts[stateId];
   const labelSlot = objectPropertySlot(layout, "label", ctx);
 
   expect(ctx.objectPropValueTypes[labelSlot]).toBe(PROP_STRING);
@@ -69,7 +69,7 @@ test("numeric addition widens a boolean property to number", () => {
   `);
 
   const stateId = readIntern("state", ctx);
-  const layout = ctx.objectLayouts[stateId];
+  const layout = ctx.currentParseContext!.objectLayouts[stateId];
   const enabledSlot = objectPropertySlot(layout, "enabled", ctx);
 
   expect(ctx.objectPropValueTypes[enabledSlot]).toBe(PROP_NUMBER);
@@ -85,7 +85,7 @@ test("numeric identifier addition widens a boolean property to number", () => {
   `);
 
   const stateId = readIntern("state", ctx);
-  const layout = ctx.objectLayouts[stateId];
+  const layout = ctx.currentParseContext!.objectLayouts[stateId];
   const enabledSlot = objectPropertySlot(layout, "enabled", ctx);
 
   expect(ctx.objectPropValueTypes[enabledSlot]).toBe(PROP_NUMBER);
@@ -100,7 +100,7 @@ test("boolean literal addition widens a boolean property to number", () => {
   `);
 
   const stateId = readIntern("state", ctx);
-  const layout = ctx.objectLayouts[stateId];
+  const layout = ctx.currentParseContext!.objectLayouts[stateId];
   const enabledSlot = objectPropertySlot(layout, "enabled", ctx);
 
   expect(ctx.objectPropValueTypes[enabledSlot]).toBe(PROP_NUMBER);
@@ -116,7 +116,7 @@ test("boolean identifier addition widens a boolean property to number", () => {
   `);
 
   const stateId = readIntern("state", ctx);
-  const layout = ctx.objectLayouts[stateId];
+  const layout = ctx.currentParseContext!.objectLayouts[stateId];
   const enabledSlot = objectPropertySlot(layout, "enabled", ctx);
 
   expect(ctx.objectPropValueTypes[enabledSlot]).toBe(PROP_NUMBER);
@@ -131,7 +131,7 @@ test("signed numeric literal addition widens a boolean property to number", () =
   `);
 
   const stateId = readIntern("state", ctx);
-  const layout = ctx.objectLayouts[stateId];
+  const layout = ctx.currentParseContext!.objectLayouts[stateId];
   const enabledSlot = objectPropertySlot(layout, "enabled", ctx);
 
   expect(ctx.objectPropValueTypes[enabledSlot]).toBe(PROP_NUMBER);
@@ -147,7 +147,7 @@ test("unary numeric identifier addition widens a boolean property to number", ()
   `);
 
   const stateId = readIntern("state", ctx);
-  const layout = ctx.objectLayouts[stateId];
+  const layout = ctx.currentParseContext!.objectLayouts[stateId];
   const enabledSlot = objectPropertySlot(layout, "enabled", ctx);
 
   expect(ctx.objectPropValueTypes[enabledSlot]).toBe(PROP_NUMBER);
@@ -163,7 +163,7 @@ test("parenthesized numeric identifier addition widens a boolean property to num
   `);
 
   const stateId = readIntern("state", ctx);
-  const layout = ctx.objectLayouts[stateId];
+  const layout = ctx.currentParseContext!.objectLayouts[stateId];
   const enabledSlot = objectPropertySlot(layout, "enabled", ctx);
 
   expect(ctx.objectPropValueTypes[enabledSlot]).toBe(PROP_NUMBER);
@@ -179,7 +179,7 @@ test("parenthesized unary numeric identifier addition widens a boolean property 
   `);
 
   const stateId = readIntern("state", ctx);
-  const layout = ctx.objectLayouts[stateId];
+  const layout = ctx.currentParseContext!.objectLayouts[stateId];
   const enabledSlot = objectPropertySlot(layout, "enabled", ctx);
 
   expect(ctx.objectPropValueTypes[enabledSlot]).toBe(PROP_NUMBER);
@@ -195,7 +195,7 @@ test("numeric type assertion addition widens a boolean property to number", () =
   `);
 
   const stateId = readIntern("state", ctx);
-  const layout = ctx.objectLayouts[stateId];
+  const layout = ctx.currentParseContext!.objectLayouts[stateId];
   const enabledSlot = objectPropertySlot(layout, "enabled", ctx);
 
   expect(ctx.objectPropValueTypes[enabledSlot]).toBe(PROP_NUMBER);
@@ -211,7 +211,7 @@ test("bitwise-not numeric identifier addition widens a boolean property to numbe
   `);
 
   const stateId = readIntern("state", ctx);
-  const layout = ctx.objectLayouts[stateId];
+  const layout = ctx.currentParseContext!.objectLayouts[stateId];
   const enabledSlot = objectPropertySlot(layout, "enabled", ctx);
 
   expect(ctx.objectPropValueTypes[enabledSlot]).toBe(PROP_NUMBER);
@@ -227,7 +227,7 @@ test("numeric binary expression addition widens a boolean property to number", (
   `);
 
   const stateId = readIntern("state", ctx);
-  const layout = ctx.objectLayouts[stateId];
+  const layout = ctx.currentParseContext!.objectLayouts[stateId];
   const enabledSlot = objectPropertySlot(layout, "enabled", ctx);
 
   expect(ctx.objectPropValueTypes[enabledSlot]).toBe(PROP_NUMBER);
@@ -243,7 +243,7 @@ test("nested parenthesized numeric binary expression widens a boolean property t
   `);
 
   const stateId = readIntern("state", ctx);
-  const layout = ctx.objectLayouts[stateId];
+  const layout = ctx.currentParseContext!.objectLayouts[stateId];
   const enabledSlot = objectPropertySlot(layout, "enabled", ctx);
 
   expect(ctx.objectPropValueTypes[enabledSlot]).toBe(PROP_NUMBER);
@@ -260,7 +260,7 @@ test("exponentiation operand addition widens a boolean property to number", () =
   `);
 
   const stateId = readIntern("state", ctx);
-  const layout = ctx.objectLayouts[stateId];
+  const layout = ctx.currentParseContext!.objectLayouts[stateId];
   const enabledSlot = objectPropertySlot(layout, "enabled", ctx);
 
   expect(ctx.objectPropValueTypes[enabledSlot]).toBe(PROP_NUMBER);
@@ -277,7 +277,7 @@ test("conditional numeric addition widens a boolean property to number", () => {
   `);
 
   const stateId = readIntern("state", ctx);
-  const layout = ctx.objectLayouts[stateId];
+  const layout = ctx.currentParseContext!.objectLayouts[stateId];
   const enabledSlot = objectPropertySlot(layout, "enabled", ctx);
 
   expect(ctx.objectPropValueTypes[enabledSlot]).toBe(PROP_NUMBER);
@@ -293,7 +293,7 @@ test("postfix numeric operand addition widens a boolean property to number", () 
   `);
 
   const stateId = readIntern("state", ctx);
-  const layout = ctx.objectLayouts[stateId];
+  const layout = ctx.currentParseContext!.objectLayouts[stateId];
   const enabledSlot = objectPropertySlot(layout, "enabled", ctx);
 
   expect(ctx.objectPropValueTypes[enabledSlot]).toBe(PROP_NUMBER);
@@ -309,7 +309,7 @@ test("logical string addition follows a statically selected operand", () => {
   `);
 
   const stateId = readIntern("state", ctx);
-  const layout = ctx.objectLayouts[stateId];
+  const layout = ctx.currentParseContext!.objectLayouts[stateId];
   const labelSlot = objectPropertySlot(layout, "label", ctx);
 
   expect(ctx.objectPropValueTypes[labelSlot]).toBe(PROP_STRING);
@@ -330,7 +330,7 @@ test("conditional string addition matches a statically known true branch", () =>
   `);
 
   const stateId = readIntern("state", ctx);
-  const layout = ctx.objectLayouts[stateId];
+  const layout = ctx.currentParseContext!.objectLayouts[stateId];
   const labelSlot = objectPropertySlot(layout, "label", ctx);
 
   expect(ctx.objectPropValueTypes[labelSlot]).toBe(PROP_STRING);
@@ -344,7 +344,7 @@ test("conditional string addition matches a statically known false branch", () =
   `);
 
   const stateId = readIntern("state", ctx);
-  const layout = ctx.objectLayouts[stateId];
+  const layout = ctx.currentParseContext!.objectLayouts[stateId];
   const labelSlot = objectPropertySlot(layout, "label", ctx);
 
   expect(ctx.objectPropValueTypes[labelSlot]).toBe(PROP_STRING);
@@ -359,7 +359,7 @@ test("source postfix increment and decrement update object properties", () => {
   `);
 
   const stateId = readIntern("state", ctx);
-  const layout = ctx.objectLayouts[stateId];
+  const layout = ctx.currentParseContext!.objectLayouts[stateId];
   const angleSlot = objectPropertySlot(layout, "angle", ctx);
 
   expect(ctx.objectPropValueTypes[angleSlot]).toBe(PROP_NUMBER);
@@ -423,7 +423,7 @@ test("table property assignments reuse nested object layout offsets", async () =
   `);
 
   const stateId = readIntern("state", ctx);
-  const layout = ctx.objectLayouts[stateId];
+  const layout = ctx.currentParseContext!.objectLayouts[stateId];
   const valueSlot = objectPropertySlot(layout, "value", ctx);
   const nestedSlot = objectPropertySlot(layout, "nested", ctx);
   const nestedLayout = ctx.objectPropObjectIds[nestedSlot];
@@ -455,7 +455,7 @@ test("string identifier addition widens a numeric property to string", () => {
   `);
 
   const stateId = readIntern("state", ctx);
-  const layout = ctx.objectLayouts[stateId];
+  const layout = ctx.currentParseContext!.objectLayouts[stateId];
   const labelSlot = objectPropertySlot(layout, "label", ctx);
 
   expect(ctx.objectPropValueTypes[labelSlot]).toBe(PROP_STRING);
@@ -472,7 +472,7 @@ test("conditional string identifier addition widens a numeric property to string
   `);
 
   const stateId = readIntern("state", ctx);
-  const layout = ctx.objectLayouts[stateId];
+  const layout = ctx.currentParseContext!.objectLayouts[stateId];
   const labelSlot = objectPropertySlot(layout, "label", ctx);
 
   expect(ctx.objectPropValueTypes[labelSlot]).toBe(PROP_STRING);
