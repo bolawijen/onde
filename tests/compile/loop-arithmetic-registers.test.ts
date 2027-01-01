@@ -85,7 +85,7 @@ test("Int32 multiply-add loop uses 32-bit operations and defers sign extension",
   const backEdge = Array.from(code.keys()).find(position => code[position] === 0xe9 &&
     position + 5 + code.readInt32LE(position + 1) < position) ?? -1;
   expect(Array.from(ctx.warnings)).toEqual([]);
-  expect(ctx.int32Vars.filter(value => value === 1).length).toBeGreaterThanOrEqual(1);
+  expect(ctx.currentParseContext!.int32Vars.filter(value => value === 1).length).toBeGreaterThanOrEqual(1);
   expect(hasInt32Multiply).toBe(true);
   expect(hasMatchingInt32Add).toBe(true);
   expect(signExtensionCount).toBe(1);
