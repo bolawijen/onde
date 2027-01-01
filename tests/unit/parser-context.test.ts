@@ -5,6 +5,7 @@ import { SyntaxKind } from "../../node_modules/syntax";
 import { createContext, type CompileContext } from "../../node_modules/codegen/context";
 import { createParseContext } from "../../node_modules/parser/parse";
 import { PARSE_CONTEXT_FIELDS, PARSE_CONTEXT_ARRAY_FIELDS, PARSE_CONTEXT_BYTE_FIELDS } from "../../node_modules/parser/context-fields";
+import { COMPILER_CONTEXT_ARRAY_FIELDS } from "../../node_modules/codegen/eval-property-access";
 import { checkpointContext, restoreContext } from "../../node_modules/codegen/checkpoint";
 import { readIntern, readInternText, writeIntern } from "../../node_modules/codegen/name";
 import { setParameterType } from "../../node_modules/codegen/binding-types";
@@ -88,6 +89,7 @@ test("ParseContext native field metadata matches createParseContext layout", () 
   expect(PARSE_CONTEXT_ARRAY_FIELDS).toContain("arrayVars");
   expect(PARSE_CONTEXT_ARRAY_FIELDS).toContain("bufferLengths");
   expect(PARSE_CONTEXT_ARRAY_FIELDS).toContain("dataOffsets");
+  expect(COMPILER_CONTEXT_ARRAY_FIELDS).not.toContain("dataOffsets");
   expect(PARSE_CONTEXT_BYTE_FIELDS).toContain("integerVars");
   expect(PARSE_CONTEXT_BYTE_FIELDS).toContain("int32Vars");
 });
