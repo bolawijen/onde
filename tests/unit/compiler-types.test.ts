@@ -77,7 +77,7 @@ test("CompileContext parameters expose SoA fields", () => {
 
 
 test("BigInt parameters retain their scalar binding through restore", () => {
-  const ctx = createContext();
+  const ctx = createCompilerContext();
   const id = writeIntern("value", ctx);
   setParameterType(id, "bigint", ctx);
   const flags = scalarBindingFlags(id, ctx);
