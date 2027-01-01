@@ -2,10 +2,13 @@ import { expect, test } from "bun:test";
 import "../../node_modules/global";
 import { resolveGlobalMember } from "../../node_modules/codegen/global-modules";
 import { createContext } from "../../node_modules/codegen/context";
+import { createParseContext } from "../../node_modules/parser/parse";
+import { Bytes } from "../../node_modules/bytes";
 import { writeIntern } from "../../node_modules/codegen/name";
 
 function resolve(specifier: string, member: string) {
   const context = createContext();
+  context.currentParseContext = createParseContext(new Bytes());
   return resolveGlobalMember(
     writeIntern(specifier, context), writeIntern(member, context), context,
   );
