@@ -130,7 +130,7 @@ test("Array.push consumes a full instruction's computed bytes in source order", 
 });
 
 test("context column slices copy words and keep the receiver across a computed bound", async () => {
-  const slot = PARSE_CONTEXT_FIELDS.indexOf("nameTokenIds);
+  const slot = PARSE_CONTEXT_FIELDS.indexOf("nameTokenIds");
   const result = await compileAndRun(`
     function start() { return 1; }
     function snapshot(ctx: ParseContext) {
@@ -150,7 +150,7 @@ test("context column slices copy words and keep the receiver across a computed b
 });
 
 test("word column searches honor the start index and return membership or the first slot", async () => {
-  const slot = PARSE_CONTEXT_FIELDS.indexOf("nameTokenIds);
+  const slot = PARSE_CONTEXT_FIELDS.indexOf("nameTokenIds");
   const result = await compileAndRun(`
     function find(ctx: ParseContext, key: number) {
       if (!ctx.nameTokenIds.includes(key)) process.exit(1);
