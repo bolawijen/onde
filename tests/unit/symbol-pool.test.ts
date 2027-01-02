@@ -16,7 +16,8 @@ test("module symbols stay outside the ELF data payload", () => {
   expect(first).toBe(duplicate);
   expect(readSymbolText(first, compileCtx)).toBe("publicName");
   expect(compileCtx.symbolPool.length).toBeGreaterThan(0);
-  expect(parseCtx.internPool.length).toBe(0);
+  expect(parseCtx.nameTokenIds.length).toBe(0);
+  expect(parseCtx.nameSymbolIds.length).toBe(0);
 });
 
 test("object property layout keys use compile-wide symbols across ParseContexts", () => {
