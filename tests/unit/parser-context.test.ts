@@ -7,7 +7,7 @@ import { createParseContext } from "../../node_modules/parser/parse";
 import { PARSE_CONTEXT_FIELDS, PARSE_CONTEXT_ARRAY_FIELDS, PARSE_CONTEXT_BYTE_FIELDS } from "../../node_modules/parser/context-fields";
 import { COMPILER_CONTEXT_ARRAY_FIELDS } from "../../node_modules/codegen/eval-property-access";
 import { checkpointContext, restoreContext } from "../../node_modules/codegen/checkpoint";
-import { readIntern, readInternText, writeIntern } from "../../node_modules/codegen/name";
+import { readIntern, readInternText, writeIntern, writeInternBytes } from "../../node_modules/codegen/name";
 import { objectLayoutForName } from "../../node_modules/codegen/tables";
 import { readU32, writeU32 } from "../../node_modules/codegen/args";
 import { setParameterType } from "../../node_modules/codegen/binding-types";
@@ -31,10 +31,11 @@ test("ParseContext carries lexer and scanner state", () => {
     specifierStart: 0,
     moduleSpecifier: "",
     moduleSpecifiers: [],
-    internPool: new Bytes(),
     stringVals: new Bytes(),
-    internStarts: [],
-    internLengths: [],
+    nameTokenIds: [],
+    nameSourceStarts: [],
+    nameSourceLengths: [],
+    nameSymbolIds: [],
     dataOffsets: [],
     bufferSizes: [], arrayVars: [], integerArrayVars: [], bufferSigned: [],
     bufferLengths: [], bufferByteOffsets: [], bufferBackingIds: [],
@@ -87,6 +88,28 @@ test("intern IDs are local to each ParseContext", () => {
   compileCtx.currentParseContext = first;
   expect(readInternText(0, compileCtx)).toBe("alpha");
   expect(readIntern("alpha", compileCtx)).toBe(0);
+});
+test("ParseContext name IDs reference token spans instead of a byte pool", () => {
+  const compileCtx = createContext();
+  const parseCtx = createParseContext(sourceBytes("alpha"));
+  compileCtx.currentParseContext = parseCtx;
+
+  const kind = eat(parseCtx);
+  const tokens = new Bytes();
+  tokens.push(kind);
+  parseCtx.tokens = tokens;
+  parseCtx.tokenStarts = [0];
+  parseCtx.tokenEnds = [5];
+
+  const id = writeInternBytes(parseCtx.source, 0, 5, compileCtx);
+  expect(id).toBe(0);
+  expect(parseCtx.nameTokenIds[id]).toBe(0);
+  expect(parseCtx.nameSourceStarts[id]).toBe(0);
+  expect(parseCtx.nameSourceLengths[id]).toBe(5);
+  expect(parseCtx.nameSymbolIds[id]).toBe(-1);
+  expect(writeIntern("alpha", compileCtx)).toBe(id);
+  expect(readInternText(id, compileCtx)).toBe("alpha");
+  expect("internPool" in parseCtx).toBe(false);
 });
 
 test("ParseContext native field metadata matches createParseContext layout", () => {
