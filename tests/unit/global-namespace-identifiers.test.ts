@@ -18,10 +18,12 @@ test("JS API module and member names use compile-wide symbol IDs", () => {
   expect(ctx.namespaceMemberIds).toContain(writeSymbolIntern("log", ctx));
   expect(ctx.namespaceIds).toHaveLength(moduleDefinitions[0].length);
 
-  const internCount = parseCtx.internStarts.length;
+  const nameTokenCount = parseCtx.nameTokenIds.length;
+  const nameSymbolCount = parseCtx.nameSymbolIds.length;
   const symbolCount = ctx.symbolStarts.length;
   expect(resolveGlobalMember(consoleId, logId, ctx)).toBeFunction();
-  expect(parseCtx.internStarts).toHaveLength(internCount);
+  expect(parseCtx.nameTokenIds).toHaveLength(nameTokenCount);
+  expect(parseCtx.nameSymbolIds).toHaveLength(nameSymbolCount);
   expect(ctx.symbolStarts).toHaveLength(symbolCount);
   expect(ctx.namespaceIds.every(id => Number.isInteger(id))).toBe(true);
   expect(ctx.namespaceMemberIds.every(id => Number.isInteger(id))).toBe(true);
